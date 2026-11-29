@@ -46,9 +46,10 @@ export class ItemIDBRepository extends IDBRepository<Item> implements ItemReposi
     };
   }
 
-  /** 初始化：完成父类建表后，再取得图标表句柄 */
+  /** 初始化：完成父类建表 + v1 坏库清退后，再取得图标表句柄（清退真异步，须 await，
+   *  否则清退未完成时开写会把坏库残骸卷进首个事务） */
   override async init() {
-    super.init();
+    await super.init();
     this.iconTable = this.db.table(ItemIDBRepository.iconTableName);
   }
 
