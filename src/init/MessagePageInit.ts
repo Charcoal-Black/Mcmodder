@@ -6,20 +6,15 @@ import {
   insertMessageItemByTime,
 } from "../attitude/attitudeMessageItem";
 import {
-  attitudeTypeFromIconClass,
-  attitudeTypeFromName,
-  parseAttitudeTypeList,
-} from "../attitude/nativeAttitudeTypes";
-import {
   buildDefaultNickname,
   buildFakeTimestamp,
   collectCommentSnippets,
   pickFakeAttitudeType,
   pickFakeAvatar,
 } from "../attitude/fakeMessage";
-import { NATIVE_ATTITUDE_TYPES } from "../attitude/nativeAttitudeTypes";
 import { Values } from "../Values";
 import { Init } from "./Init";
+import { Utils } from "../Utils";
 
 /**
  * 消息中心的表态集成：子 tab 徽标与列表顶部合计行在任何消息中心页面都渲染；每条短评类消息显示该短评
@@ -35,7 +30,7 @@ export class MessageInit extends Init {
   private blacklistObserver?: MutationObserver;
   /** 本轮被隐藏的表态通知数量与类型（供假条目补齐使用） */
   private hiddenAttitudeCount = 0;
-  private hiddenAttitudeTypeList: string[] = [];
+  private hiddenAttitudeTypeList: ElementOf<typeof Values.nativeAttitudes>["type"][] = [];
   /** 补齐请求的去抖定时器 */
   private fakeFillTimer?: number;
 
@@ -167,7 +162,6 @@ export class MessageInit extends Init {
       if (!rows) return;
 
       this.renderInboxItems(rows, rows[0]?.total ?? rows.length);
-      this.renderFilteredHint(rows.length, unreadOnly);
 
       // 已读回写放在渲染之后：本批条目保持未读样式显示，只更新云端状态
       const unreadIds = rows.filter((item) => !item.is_read).map((item) => item.id);
@@ -251,6 +245,10 @@ export class MessageInit extends Init {
     if (Number.isInteger(uid) && blacklist.includes(uid)) $item.remove();
   }
 
+  private isAttitudeType(type: string): type is ElementOf<typeof Values.nativeAttitudes>["type"] {
+    return Values.nativeAttitudes.some((attitude) => attitude.type === type);
+  }
+
   /**
    * 解析消息条目的表态类型。
    *
@@ -259,17 +257,23 @@ export class MessageInit extends Init {
    * `.content-comment-attitude` 或带 `data-mcmodder-attitude-type`），
    * 避免普通短评正文里的同名词被误判。
    */
-  private resolveAttitudeType($item: JQuery): string | undefined {
+  private resolveAttitudeType($item: JQuery) {
     const own = $item.attr("data-mcmodder-attitude-type");
-    if (own !== undefined) return own;
+    if (own !== undefined) {
+      if (this.isAttitudeType(own)) return own;
+      console.warn(`[Mcmodder] 短评提醒表态类型解析失败... (${own})`);
+      return undefined;
+    }
 
     const $badge = $item.find(".content-comment-attitude").first();
     if (!$badge.length) return undefined;
 
-    const iconType = attitudeTypeFromIconClass($badge.find("i").first().attr("class"));
-    if (iconType !== undefined) return iconType;
+    const iconClass = $badge.find("i").first().attr("class");
+    const iconType = Utils.getKeyValueOfObject(Values.nativeAttitudeIconMap, iconClass);
+    if (iconType !== undefined) return iconType.type;
 
-    return attitudeTypeFromName($badge.attr("title") ?? $badge.text());
+    const name = $badge.attr("title") ?? $badge.text();
+    return Utils.getKeyValueOfObject(Values.nativeAttitudeNameMap, name)?.type;
   }
 
   /** 合并多次过滤后的补齐请求，避免连续插入多条时反复重排 */
@@ -330,7 +334,7 @@ export class MessageInit extends Init {
 
       // 表态类型：用正面类型，并渲染成站点原生的「图标 + 中文名」形态
       const type = pickFakeAttitudeType(types);
-      const typeInfo = NATIVE_ATTITUDE_TYPES.find((item) => item.type === type);
+      const typeInfo = Values.nativeAttitudeTypeMap[type];
       const $badge = $item.find(".content-comment-attitude").first();
       if ($badge.length && typeInfo !== undefined) {
         $badge
@@ -351,9 +355,9 @@ export class MessageInit extends Init {
     }
   }
 
-  /** 配置里要隐藏的表态类型（已规范化，兼容中英文写法） */
-  private get hiddenAttitudeTypes(): string[] {
-    return parseAttitudeTypeList(this.configs.getSettings("hiddenAttitudeTypes"));
+  /** 配置里要隐藏的表态类型 */
+  private get hiddenAttitudeTypes() {
+    return this.configs.getSettings("hiddenAttitudeTypes")?.filter(this.isAttitudeType) ?? [];
   }
 
   private nativeItemCount() {
@@ -407,20 +411,6 @@ export class MessageInit extends Init {
     $('<div class="mcmodder-attitude-notice text-muted"></div>')
       .text("完成云端认证后即可在消息中心查看自定义表态消息（个人中心 - 设置）。")
       .prependTo(".message-list");
-  }
-
-  /** 「忽略已读」把列表过滤空时给出说明（只剩合计行时容易被当成注入失败） */
-  private renderFilteredHint(shown: number, unreadOnly: boolean) {
-    const $hint = $(".message-list > .mcmodder-attitude-filter-hint");
-    if (!unreadOnly || shown > 0) {
-      $hint.remove();
-      return;
-    }
-    if (!$hint.length) {
-      $('<div class="mcmodder-attitude-filter-hint text-muted"></div>')
-        .text("自定义表态已按「忽略已读」过滤（当前没有未读），取消勾选即可查看全部。")
-        .prependTo(".message-list");
-    }
   }
 
   private renderInboxItems(items: SupabaseAttitudeInboxItem[], total: number) {

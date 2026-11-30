@@ -281,7 +281,7 @@ interface Settings {
   /** 是否把黑名单用户在消息中心发的表态、短评通知一并隐藏 */
   blacklistFilterMessage: boolean;
   /** 要隐藏的表态类型（短评结果条 + 消息中心通知），逗号分隔的 data-type */
-  hiddenAttitudeTypes: string;
+  hiddenAttitudeTypes: string[];
   /** 隐藏表态后，用假条目补齐数量，避免列表看起来变少 */
   fakeFillHidden: boolean;
   autoVerifyDelay: number;
@@ -484,8 +484,8 @@ interface BackgroundPoolConfigParams extends ConfigParamsBase<
 
 /** 多选复选框组（值为逗号分隔的字符串） */
 interface CheckboxGroupConfigParams extends ConfigParamsBase<
-  KeysOfType<Required<Settings>, string>,
-  string,
+  KeysOfType<Required<Settings>, string[]>,
+  string[],
   InputValueTextSet
 > {
   type: "checkboxGroup";
@@ -523,6 +523,8 @@ type ConfigParams =
   | DropdownTextConfigParams
   | BackgroundPoolConfigParams
   | CheckboxGroupConfigParams;
+
+type ConfigValueOfType<T extends ConfigParams["type"]> = (ConfigParams & { type: T })["value"];
 
 /** 用于决定配置项是否显示的上下文 */
 interface ConfigVisibilityContext {
@@ -1991,10 +1993,12 @@ type ItemCustomTypeList = ItemType[];
 type InputValueNumericRange = [number | null, number | null];
 /** 数值输入的范围 `[min, max]`（两端必有值） */
 type InputValueFiniteNumericRange = [number, number];
+/** 每个选项的显示文案 */
+type InputValueLabel = string | { text: string; isHtml?: boolean; desc?: string };
 /** 枚举值集合：值 → 显示文案（用于下拉类输入） */
-type InputValueSet = Record<number, string | { text: string; desc?: string }>;
+type InputValueSet = Record<number, InputValueLabel>;
 /** 字符串键的取值集（多选复选框组用，键即写入配置的值） */
-type InputValueTextSet = Record<string, string>;
+type InputValueTextSet = Record<string, InputValueLabel>;
 /** 输入范围：数值区间或枚举值集合 */
 type InputValueRange = InputValueNumericRange | InputValueSet;
 
@@ -2012,6 +2016,12 @@ interface InputSuggestion {
   alias?: string[];
   /** 是否强制对 {@link text} 中出现的非法字符转义 */
   noEscape?: boolean;
+  /**
+   * 是否强制以 HTML 格式渲染 {@link text}。
+   *
+   * @warning 这将令文本失去匹配高亮！
+   */
+  isHtml?: boolean;
 }
 /** 候选的简写形式：允许直接写字符串（等价于 `{ value }`），`onInitSuggestion` 返回时会统一规范化 */
 type InputSimplifiedSuggestion = InputSuggestion | string;
@@ -2368,6 +2378,23 @@ interface RequestQueueExecution<C, R> {
 type RequestQueueBackup<C, R> = Omit<RequestQueueExecution<C, R>, "runningIndex"> & {
   runningIndex: number[];
 };
+
+interface Attitude {
+  /** 脚本内部使用的类型标识（与站点 `data-type` 一致） */
+  type: string;
+  /** 站点显示的中文名（`li` 的 `title`） */
+  name: string;
+  /** FontAwesome 图标类名（不含 `fa`/`fas` 前缀拼接，直接匹配 `class` 字符串里的片段） */
+  iconClass: string;
+  /**
+   * 根据情绪表达和含义对表态的分类。
+   * - `"positive"`: 正面表态，收到时会提醒
+   * - `"neutral"`: 中性表态，收到时会提醒（其中部分表态在百科曾经的某次调整之前不会），
+   *   但是其含义可能存在争议
+   * - `"negative"`: 负面表态，收到时不会提醒
+   */
+  category: "positive" | "neutral" | "negative";
+}
 
 /** 一条短评的自定义表态聚合结果 */
 interface AttitudeRecord {

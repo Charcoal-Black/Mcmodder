@@ -14,8 +14,10 @@ export class ConfigUtils {
     dropdownMenu: 0,
     dropdownTextMenu: "",
     backgroundPool: 0,
-    checkboxGroup: "",
-  } as const satisfies Record<InputType, unknown>;
+    checkboxGroup: [],
+  } as const satisfies {
+    [T in InputType]: ConfigValueOfType<T>;
+  };
 
   private readonly configs: ConfigRepository;
   private data: ConfigurableSettingsOptions;

@@ -1,5 +1,7 @@
 import { BackgroundPool } from "../background/BackgroundPool";
+import { mapValues } from "../CollectionUtils";
 import { Utils } from "../Utils";
+import { Values } from "../Values";
 
 /**
  * 图池里是否有图片（设置项可见性用；图池在 `Mcmodder` 构造时已读入内存）。
@@ -701,40 +703,24 @@ export const settings = [
           {
             id: "blacklistFilterMessage",
             title: "消息中心过滤黑名单",
-            description:
-              "开启后，上述黑名单用户在消息中心发给你的表态、短评通知会被隐藏。只影响本机显示，云端记录仍会保留。",
+            description: "开启后，黑名单用户的相关提醒在消息中心里会被隐藏。",
             type: "checkbox",
-            value: true,
           },
           {
             id: "hiddenAttitudeTypes",
             title: "隐藏的表态类型",
-            description:
-              "勾选要隐藏的表态类型：短评下方的表态结果条与消息中心里对应的表态通知都会一并隐藏。全不勾选则全部显示。",
+            description: "从表态数量统计与消息中心的表态通知中隐藏选中的表态。",
             type: "checkboxGroup",
-            value: "",
-            range: {
-              up: "勤勉",
-              grintears: "欢乐",
-              heart: "有爱",
-              flushed: "震惊",
-              cry: "大哭",
-              meh: "无语",
-              down: "怠惰",
-              lemon: "酸酸",
-              horsehead: "疑问",
-              heartbroken: "心碎",
-              angry: "安格瑞",
-              tired: "难受",
-              snowflake: "雪飘风萧",
-              handshake: "握爪",
-            },
+            range: mapValues(Values.nativeAttitudeTypeMap, (attitude) => ({
+              text: `<span class="comment-attitude ${attitude.type} colourful"><i class="fas ${attitude.iconClass}">${attitude.type === "horsehead" ? "<sup>?</sup>" : ""}</i> <span>${attitude.name}</span></span>`,
+              isHtml: true,
+            })),
           },
           {
             id: "fakeFillHidden",
             title: "用假条目补齐数量",
             description:
-              "开启后，被隐藏的表态通知会用「QQ酱 + 默认头像」的假条目补齐，让消息数量看起来没有减少。纯本地显示，不影响云端记录，刷新后重新生成。",
+              "使用等量的假条目替换被隐藏的表态通知，让提示的消息数量与实际展示数量能够对应。",
             type: "checkbox",
             value: false,
           },

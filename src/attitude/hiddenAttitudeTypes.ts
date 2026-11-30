@@ -1,6 +1,6 @@
 import type { ConfigRepository } from "../config/ConfigRepository";
 import { Utils } from "../Utils";
-import { NATIVE_ATTITUDE_TYPES, parseAttitudeTypeList } from "./nativeAttitudeTypes";
+import { Values } from "../Values";
 
 /** 注入的 `<style>` 的 id，便于幂等 */
 const STYLE_ID = "mcmodder-hidden-attitudes";
@@ -28,8 +28,7 @@ const USER_STAT_ITEM = ".center-main.attitude .center-content.attitude-list > ul
  * - 统计面板自绘：`<i data-mcmodder-attitude="meh">`
  */
 export function applyHiddenAttitudeTypes(configs: ConfigRepository): void {
-  const types = parseAttitudeTypeList(configs.getSettings("hiddenAttitudeTypes"));
-  if (types.length === 0) return;
+  const types = configs.getSettings("hiddenAttitudeTypes") ?? [];
 
   Utils.addStyle(buildCss(types), STYLE_ID);
   hideByDom(types);
@@ -39,7 +38,7 @@ export function applyHiddenAttitudeTypes(configs: ConfigRepository): void {
 /** 按类型生成覆盖两处面板的 CSS */
 function buildCss(types: string[]): string {
   const selectors = types.flatMap((type) => {
-    const iconClass = NATIVE_ATTITUDE_TYPES.find((item) => item.type === type)?.iconClass;
+    const iconClass = Values.nativeAttitudes.find((item) => item.type === type)?.iconClass;
     const rule = [
       // 短评结果条：站点原生 a[data-type] 与脚本自绘 a[data-mcmodder-attitude]
       `${COMMENT_RESULT}:has(> a[data-type="${type}"])`,
@@ -62,7 +61,7 @@ function resolveType(element: Element): string | undefined {
   const icon = element.querySelector("i[class*='fa-']");
   const className = icon?.getAttribute("class");
   if (className === null || className === undefined) return undefined;
-  return NATIVE_ATTITUDE_TYPES.find((item) => className.includes(item.iconClass))?.type;
+  return Values.nativeAttitudes.find((item) => className.includes(item.iconClass))?.type;
 }
 
 /** 标记隐藏：用属性而非移除，便于站点异步更新时不报错 */

@@ -1,6 +1,9 @@
 <template>
   <div class="center-setting-block">
-    <div class="setting-item" :class="type !== 'backgroundPool' ? 'flex' : ''">
+    <div
+      class="setting-item"
+      :class="type !== 'backgroundPool' && type !== 'checkboxGroup' ? 'flex' : ''"
+    >
       <span v-if="type !== 'checkbox'">
         <MatchedText :text="titleText" :ranges="matchedRanges?.title" />
       </span>
@@ -72,8 +75,9 @@
       />
       <CheckboxGroupInput
         v-else-if="type === 'checkboxGroup'"
+        :id="id"
         :title="title"
-        :value="value as string"
+        :value="value as string[]"
         :on-successful-change="onConfigSuccessfulChange"
         :range="valueSet as InputValueTextSet"
       />
@@ -146,9 +150,9 @@ const opt = computed(() => {
     case "colorpicker":
       return {};
     case "number":
-      return { range: data.range as InputValueNumericRange };
+      return { range: data.range };
     case "slider":
-      return { finiteRange: data.range as InputValueFiniteNumericRange };
+      return { finiteRange: data.range };
     case "dropdownMenu": {
       const valueSet = { ...data.range } as InputValueSet;
       const defaultValue = data.value as number;
@@ -200,12 +204,12 @@ function onConfigSuccessfulChange(resp: InputValidInfo<typeof value.value>) {
 const description = computed(() => {
   const option = configOption.value;
   if (option.type === "dropdownMenu") {
-    return configOption.value.description;
+    return option.description;
   }
   if (option.type === "backgroundPool") {
     // 此类型内容遵循非常规逻辑，具体图片数据存储在 GM Storage 的其他键中，Settings 本体只存图片数量，
     // 图片本身无法用纯文本直接完整描述，且目前所有背景图配置项均默认为无预设背景，因此同样不描述默认值
-    return configOption.value.description;
+    return option.description;
   }
   let list = [];
   let val = option.value;
@@ -219,11 +223,15 @@ const description = computed(() => {
           : typeof val === "number"
             ? val.toLocaleString()
             : typeof val === "object"
-              ? Utils.keyToString(val)
+              ? Array.isArray(val)
+                ? val.length === 0
+                  ? "空"
+                  : (val as string[]).join(", ")
+                : Utils.keyToString(val)
               : val || "空"
       }`,
     );
-  const range = ("range" in option ? option.range : [null, null]) as InputValueNumericRange;
+  const range = "range" in option && Array.isArray(option.range) ? option.range : [null, null];
   let l = range[0],
     r = range[1];
   let tl = l?.toLocaleString(),

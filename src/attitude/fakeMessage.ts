@@ -11,24 +11,25 @@
 /** 假昵称前缀（站点注册默认昵称的形态） */
 const NICKNAME_PREFIX = "QQ酱";
 
-import { DEFAULT_AVATARS } from "../assets/attitude/defaultAvatar";
+import { Utils } from "../Utils";
+import { Values } from "../Values";
 
 /**
  * 随机取一张默认头像。
- *
- * 8 张变体随机，避免一批假条目头像全一样（那是最明显的破绽）。
  */
 export function pickFakeAvatar(): string {
-  return DEFAULT_AVATARS[Math.floor(Math.random() * DEFAULT_AVATARS.length)];
+  const dict = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const id = Array.from({ length: 2 }, () =>
+    dict.charAt(Math.floor(Math.random() * dict.length)),
+  ).join("");
+  return `https://www.mcmod.cn/static/public/images/identicons/${id}.jpg`;
 }
 
 /**
- * 生成一个系统默认昵称：`QQ酱` + 6 位数字。
- *
- * 数字位数与站点注册时的编号长度相当，避免出现 `QQ酱1` 这种一眼假的形态。
+ * 生成一只随机的 QQ 酱昵称。
  */
 export function buildDefaultNickname(): string {
-  const suffix = Math.floor(100000 + Math.random() * 900000);
+  const suffix = Math.floor(3 + Math.random() * 1499998);
   return `${NICKNAME_PREFIX}${suffix}`;
 }
 
@@ -40,11 +41,7 @@ export function buildDefaultNickname(): string {
 export function buildFakeTimestamp(maxMinutesAgo = 180): string {
   const offsetMs = Math.floor(Math.random() * maxMinutesAgo * 60_000);
   const date = new Date(Date.now() - offsetMs);
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return (
-    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
-    `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
-  );
+  return Utils.getFormattedDateTime(date);
 }
 
 /**
@@ -64,20 +61,9 @@ export function collectCommentSnippets(): string[] {
   return [...snippets];
 }
 
-/**
- * 「正面」表态类型：补齐假条目时优先用这些，让列表看起来是好消息。
- *
- * 刻意不含 `meh`（无语）、`down`（怠惰）、`angry`（安格瑞）、`tired`（难受）、
- * `heartbroken`（心碎）、`cry`（大哭）等负面或悲情类型。
- */
-export const POSITIVE_ATTITUDE_TYPES = [
-  "heart",
-  "up",
-  "grintears",
-  "handshake",
-  "snowflake",
-  "lemon",
-] as const;
+const POSITIVE_ATTITUDE_TYPES = Values.nativeAttitudes
+  .filter((attitude) => attitude.category === "positive")
+  .map((attitude) => attitude.type);
 
 /**
  * 为假条目挑一个表态类型。
@@ -87,7 +73,7 @@ export const POSITIVE_ATTITUDE_TYPES = [
  *
  * @param hidden 用户在配置里勾选要隐藏的类型。
  */
-export function pickFakeAttitudeType(hidden: string[]): string {
+export function pickFakeAttitudeType(hidden: string[]) {
   const available = POSITIVE_ATTITUDE_TYPES.filter((type) => !hidden.includes(type));
   const pool =
     available.length > 0 ? available : POSITIVE_ATTITUDE_TYPES.filter(() => true).concat(); // 全被隐藏时仍用正面类型

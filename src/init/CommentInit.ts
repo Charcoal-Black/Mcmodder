@@ -6,6 +6,7 @@ import Countdown from "../vue/components/Countdown.vue";
 import { TimerUtils } from "../widget/TimerUtils.ts";
 import { CommentJumpController } from "./CommentJump";
 import { Init } from "./Init";
+import { Values } from "../Values.ts";
 
 export class CommentInit extends Init {
   canRun() {
@@ -280,26 +281,11 @@ export class CommentInit extends Init {
   }
 
   private lieqi(target: JQuery) {
-    const attitudeList = [
-      "fa-thumbs-up",
-      "fa-grin-tears",
-      "fa-heart",
-      "fa-flushed",
-      "fa-sad-cry",
-      "fa-meh",
-      "fa-thumbs-down",
-      "fa-lemon",
-      "fa-horse-head",
-      "fa-heart-broken",
-      "fa-angry",
-      "fa-tired",
-      "fa-snowflake",
-      "fa-handshake",
-    ];
-    attitudeList.forEach((attitude) => {
-      target.find(`.${attitude}`).each((_, _e) => {
+    Values.nativeAttitudes.forEach((attitude) => {
+      const iconClass = attitude.iconClass;
+      target.find(`.${iconClass}`).each((_, _e) => {
         const e = $(_e);
-        e.removeClass(attitude).addClass("fa-surprise");
+        e.removeClass(iconClass).addClass("fa-surprise");
         e.parents("[title]").first().attr("title", "猎奇");
       });
     });

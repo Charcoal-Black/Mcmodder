@@ -19,25 +19,7 @@
         @pointermove="onMenuPointermove(i)"
         @click="onOptionClick(entry.value)"
       >
-        <span class="text">
-          <span v-if="entry.text && entry.noEscape" v-text="entry.text" />
-          <span v-else-if="entry.text !== undefined" v-text="entry.text"></span>
-          <span v-else>
-            <MatchedText :text="entry.value" :ranges="[entry.ranges?.value]" />
-          </span>
-          <span v-if="entry.desc" class="desc">
-            <MatchedText :text="entry.desc" :ranges="[entry.ranges?.desc]" />
-          </span>
-          <span v-if="entry.text === undefined && entry.showValue" class="item-ename">
-            &nbsp;
-            {{ entry.value }}
-          </span>
-          <span v-if="entry.alias !== undefined" class="alias">
-            <span v-for="(alias, aliasIndex) in entry.alias" :key="aliasIndex">
-              <MatchedText :text="alias" :ranges="[entry.ranges?.alias[aliasIndex]]" />
-            </span>
-          </span>
-        </span>
+        <SuggestionLabel class="text" :item="entry" />
         <span v-if="onModifySuggestion" class="mcmodder-input-extraoptions">
           <a
             class="mcmodder-input-editalias"
@@ -85,9 +67,9 @@ import { Values } from "../../Values";
 import type { ConfigRepository } from "../../config/ConfigRepository";
 import type { InputListProps, PopoverExpose } from "../../types/props";
 import Pinyin from "pinyin-match";
-import MatchedText from "./MatchedText";
 import Popover from "./Popover.vue";
 import { usePopoverHost } from "../composables/usePopoverHost.ts";
+import SuggestionLabel from "./SuggestionLabel.vue";
 import { useMenuList } from "../composables/useMenuList.ts";
 
 /**
@@ -101,8 +83,9 @@ import { useMenuList } from "../composables/useMenuList.ts";
  *
  * # 匹配与补全
  * - 匹配：`suggestedList` 是个 computed，每次求值都拿 `selectionValue`（光标所在段落的已输入前缀）
- *   与每条候选的 `desc` / `value` / `alias` 做拼音匹配（`pinyin-match`），算出 `score` 与命中区间
- *   `ranges`，过滤零分项并按分数降序——所以**输入的变化只需体现在输入元素本身**，列表会自行重算；
+ *   与每条候选的 `desc` / `value` / `alias` 做拼音匹配（`pinyin-match`），算出 `score`
+ *   与命中区间 `ranges`，过滤零分项并按分数降序——所以**输入的变化只需体现在输入元素本身**，
+ *   列表会自行重算；
  * - 补全：`setSelectionValue` 把选中候选写回输入元素（多段输入时只替换光标所在段落），
  *   并派发 `input` / `change` 事件，让宿主原有的表单绑定照常感知到这次修改。
  *
