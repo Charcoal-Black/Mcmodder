@@ -1,5 +1,7 @@
 import { BackgroundPool } from "../background/BackgroundPool";
+import { mapValues } from "../CollectionUtils";
 import { Utils } from "../Utils";
+import { Values } from "../Values";
 
 /**
  * 图池里是否有图片（设置项可见性用；图池在 `Mcmodder` 构造时已读入内存）。
@@ -697,6 +699,30 @@ export const settings = [
             description:
               "自动屏蔽所选定用户发布的短评和回复。输入要屏蔽的用户 UID，多个 UID 间用半角逗号隔开。",
             type: "text",
+          },
+          {
+            id: "blacklistFilterMessage",
+            title: "消息中心过滤黑名单",
+            description: "开启后，黑名单用户的相关提醒在消息中心里会被隐藏。",
+            type: "checkbox",
+          },
+          {
+            id: "hiddenAttitudeTypes",
+            title: "隐藏的表态类型",
+            description: "从表态数量统计与消息中心的表态通知中隐藏选中的表态。",
+            type: "checkboxGroup",
+            range: mapValues(Values.nativeAttitudeTypeMap, (attitude) => ({
+              text: `<span class="comment-attitude ${attitude.type} colourful"><i class="fas ${attitude.iconClass}">${attitude.type === "horsehead" ? "<sup>?</sup>" : ""}</i> <span>${attitude.name}</span></span>`,
+              isHtml: true,
+            })),
+          },
+          {
+            id: "fakeFillHidden",
+            title: "用假条目补齐数量",
+            description:
+              "使用等量的假条目替换被隐藏的表态通知，让提示的消息数量与实际展示数量能够对应。",
+            type: "checkbox",
+            value: false,
           },
           {
             id: "alwaysNotify",

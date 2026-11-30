@@ -322,6 +322,7 @@ onMounted(() => {
 
   InputListPopoverController.instance.add(typeInput.value!, {
     type: "inputList",
+    zIndex: 1001,
     suggestionManager: {
       onInitSuggestion: () => {
         const classID = Number(idInput.value!.value);
@@ -341,6 +342,7 @@ onMounted(() => {
               }</span> ${Utils.escapeHTML(entry.typeID)} - ${Utils.escapeHTML(entry.text)}</span>`,
               value: entry.typeID.toString(),
               noEscape: true,
+              isHtml: true,
             });
           }
         });

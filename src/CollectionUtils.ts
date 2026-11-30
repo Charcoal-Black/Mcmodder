@@ -74,6 +74,16 @@ export function pickKey<T extends object, K extends Arrayable<keyof T>>(
   return result as Pick<T, K extends (keyof T)[] ? ElementOf<K> : K>;
 }
 
+export function mapValues<T extends object, R>(
+  obj: T,
+  cb: (value: ValueOf<T>) => R,
+): Record<keyof T, R> {
+  return Object.fromEntries(Object.entries(obj).map(([key, value]) => [key, cb(value)])) as Record<
+    keyof T,
+    R
+  >;
+}
+
 export function ensureArray<T>(value: Arrayable<T>) {
   return Array.isArray(value) ? value : [value];
 }

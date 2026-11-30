@@ -99,9 +99,9 @@ onMounted(() => {
     // 不提供 onModifySuggestion → 候选列表不显示新增 / 删除 / 改名按钮
     suggestionManager: {
       onInitSuggestion: () =>
-        Object.entries(props.range).map(([value, text]) => {
-          if (typeof text === "string") return { text, value };
-          return { ...text, value };
+        Object.entries(props.range).map(([value, label]) => {
+          if (typeof label === "string") return { text: label, value };
+          return { ...label, value, ...(label.isHtml ? { html: label.text } : undefined) };
         }),
     },
   });

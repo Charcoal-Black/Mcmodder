@@ -1112,12 +1112,11 @@ export class Utils {
   }
 
   /** 生成指定长度的随机字符串（字母数字+下划线） */
-  static randStr(l = 32) {
-    const t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
-    const n = t.length;
-    let r = "";
-    for (let i = 0; i < l; i++) r += t.charAt(Math.floor(Math.random() * n));
-    return r;
+  static randStr(length = 32) {
+    const dict = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
+    return Array.from({ length }, () => dict.charAt(Math.floor(Math.random() * dict.length))).join(
+      "",
+    );
   }
 
   private static readonly escapeHTMLMap = {

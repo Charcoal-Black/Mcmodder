@@ -1306,6 +1306,29 @@ export class Values {
 
   static readonly reversedModStatusMap = reverseMap(this.modStatusMap);
 
+  static readonly nativeAttitudes = [
+    { type: "up", name: "勤勉", iconClass: "fa-thumbs-up", category: "positive" },
+    { type: "grintears", name: "欢乐", iconClass: "fa-grin-tears", category: "positive" },
+    { type: "heart", name: "有爱", iconClass: "fa-heart", category: "positive" },
+    { type: "flushed", name: "震惊", iconClass: "fa-flushed", category: "positive" },
+    { type: "cry", name: "大哭", iconClass: "fa-sad-cry", category: "neutral" },
+    { type: "meh", name: "无语", iconClass: "fa-meh", category: "neutral" },
+    { type: "down", name: "怠惰", iconClass: "fa-thumbs-down", category: "negative" },
+    { type: "lemon", name: "酸酸", iconClass: "fa-lemon", category: "neutral" },
+    { type: "horsehead", name: "疑问", iconClass: "fa-horse-head", category: "negative" },
+    { type: "heartbroken", name: "心碎", iconClass: "fa-heart-broken", category: "neutral" },
+    { type: "angry", name: "安格瑞", iconClass: "fa-angry", category: "negative" },
+    { type: "tired", name: "难受", iconClass: "fa-tired", category: "neutral" },
+    { type: "snowflake", name: "雪飘风萧", iconClass: "fa-snowflake", category: "neutral" },
+    { type: "handshake", name: "握爪", iconClass: "fa-handshake", category: "positive" },
+  ] as const satisfies Attitude[];
+
+  static readonly nativeAttitudeIconMap = arrayToMap(this.nativeAttitudes, "iconClass");
+
+  static readonly nativeAttitudeNameMap = arrayToMap(this.nativeAttitudes, "name");
+
+  static readonly nativeAttitudeTypeMap = arrayToMap(this.nativeAttitudes, "type");
+
   static readonly searchOption = [
     { reg: /^添加模组/, label: "添加模组", exclude: "中的" },
     { reg: /^添加整合包/, label: "添加整合包", exclude: "中的" },
