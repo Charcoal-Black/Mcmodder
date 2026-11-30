@@ -744,6 +744,22 @@ export class Utils {
     return `${Values.hostname}/oredict/${oredict}-1.html`;
   }
 
+  /**
+   * 解析矿物词典/物品标签的序列化字符串（如 `[minecraft:planks,forge:ingots/gold]`）。
+   *
+   * 兼容各导出器的差异：允许逗号后带空格（IRR、IconR 的 Forge 移植）、首尾多余空白，
+   * 缺少方括号时也能解析；空串与 `[]` 都返回空数组。
+   */
+  static parseOredictList(serialized?: string) {
+    if (!serialized) return [];
+    const inner =
+      serialized.startsWith("[") && serialized.endsWith("]") ? serialized.slice(1, -1) : serialized;
+    return inner
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean);
+  }
+
   /** 生成用户个人中心页 URL */
   static getCenterURL(id: number) {
     return `https://center.mcmod.cn/${id}/`;
@@ -1622,6 +1638,143 @@ export class Utils {
     return res;
   }
 
+  /**
+   * 把各导出器生成的一行数据归一化为脚本内部的 `Item` 字段。
+   *
+   * 导出器之间的差异（详见 `docs/export-json-format.md`）：
+   * - IRR、IconR 的 Forge 移植：`maxStacksSize`、`CreativeTabName`，标签以 `", "` 分隔；
+   * - IconR v2（Fabric）：堆叠数与耐久是字符串，标签是数组形式的 `TagList`，
+   *   且 `type` 恒为 `Item`（方块也如此，此处无法区分）；
+   * - Darknight 的移植：不输出创造模式物品栏名称，`creativeTabName` 留空即可；
+   * - MAEx：`<ns>_all.json` 混有实体/效果/流体记录，由 `kind` 区分。
+   */
+  static normalizeExportedItem(data: UnpurifiedItem) {
+    if (data.maxStacksSize !== undefined) {
+      data.maxStackSize = data.maxStacksSize;
+      delete data.maxStacksSize;
+    }
+    if (data.CreativeTabName !== undefined) {
+      data.creativeTabName = data.CreativeTabName;
+      delete data.CreativeTabName;
+    }
+    const toNumber = (value?: string | number) => {
+      if (value === undefined || value === "") return undefined;
+      const num = Number(value);
+      return Number.isNaN(num) ? undefined : num;
+    };
+    // IconR v2 把数值序列化成字符串，解析失败或为空时删掉该字段，避免把脏数据写进资料
+    const maxStackSize = toNumber(data.maxStackSize);
+    if (maxStackSize === undefined) delete data.maxStackSize;
+    else data.maxStackSize = maxStackSize;
+    const maxDurability = toNumber(data.maxDurability);
+    if (maxDurability === undefined) delete data.maxDurability;
+    else data.maxDurability = maxDurability;
+    const metadata = toNumber(data.metadata);
+    if (metadata === undefined) delete data.metadata;
+    else data.metadata = metadata;
+    // IRR（及其前身 IR）沿用 1.12 的「损耗值」语义：maxDurability = getMaxDamage() + 1，
+    // 不可损伤物品也会写成 1；而百科的「最大耐久」就是 getMaxDamage()。
+    // 带 metadata 的行只可能来自 1.12 系导出器，据此回退一位。
+    if (metadata !== undefined && maxDurability !== undefined)
+      data.maxDurability = Math.max(0, maxDurability - 1);
+
+    // IconR v2 用 `TagList` 数组代替 `OredictList` 字符串
+    const tagList = data.TagList;
+    if (tagList !== undefined) {
+      data.OredictList = `[${(tagList instanceof Array ? tagList : Utils.parseOredictList(tagList))
+        .map((tag) => tag.trim())
+        .filter(Boolean)
+        .join(",")}]`;
+      delete data.TagList;
+    }
+    // 统一去除逗号后的空格（IRR 与 IconR 的 Forge 移植会带空格）
+    if (data.OredictList !== undefined)
+      data.OredictList = `[${Utils.parseOredictList(data.OredictList).join(",")}]`;
+    return data as Item;
+  }
+
+  /**
+   * 从物品资料页中解析正文 HTML。
+   *
+   * 引用资料时站点会在正文前插入 `legend`，其中最后一个链接是编辑入口；
+   * 预览里不需要它，故在克隆节点上移除后返回。
+   */
+  static parseItemContent($doc: JQuery = $(document)) {
+    const $content = $doc.find(".item-content.common-text.font14").first();
+    if (!$content.length) return "";
+    const $clone = $content.clone();
+    $clone.find(".quote_text legend a").last().remove();
+    return $clone.html() ?? "";
+  }
+
+  /**
+   * 从物品资料页右侧信息表中解析出结构化行。
+   *
+   * 图标行与「查看合成/用途」行都是 `colspan=2`，分别跳过、单独取链接；
+   * 其余两列行按「字段名 / 字段值」解析，值里的图片用 `alt` 兜底。
+   */
+  static parseItemInfoTable($doc: JQuery = $(document)) {
+    const $table = $doc.find(".item-data .item-info-table .righttable").first();
+    const infoRows: LinkPreviewInfoRow[] = [];
+    let tabUrl: string | undefined;
+    if (!$table.length) return { infoRows, tabUrl };
+
+    const absoluteURL = (url: string | undefined) => {
+      if (!url) return undefined;
+      try {
+        return new URL(url, Values.hostname).href;
+      } catch {
+        return undefined;
+      }
+    };
+
+    $table.find("tr").each((_, tr) => {
+      const $tr = $(tr);
+      const $tabLink = $tr.find('a[href*="/item/tab/"]').first();
+      if ($tabLink.length) tabUrl = absoluteURL($tabLink.attr("href"));
+
+      const $cells = $tr.children("td");
+      if ($cells.length < 2) return;
+
+      const label = $cells
+        .eq(0)
+        .text()
+        .trim()
+        .replace(/[：:]$/, "");
+      if (!label) return;
+
+      const $valueCell = $cells.eq(1);
+      const value =
+        $valueCell.text().trim() ||
+        $valueCell
+          .find("img[alt]")
+          .map((_, img) => $(img).attr("alt")?.trim() ?? "")
+          .get()
+          .filter(Boolean)
+          .join("、");
+      if (!value) return;
+
+      infoRows.push({
+        label,
+        value,
+        href: absoluteURL($valueCell.find("a[href]").first().attr("href")),
+      });
+    });
+
+    return { infoRows, tabUrl };
+  }
+
+  /** 从物品资料页中解析预览所需的完整结构化数据 */
+  static parseItemPreview($doc: JQuery = $(document)): ItemPreview {
+    const { infoRows, tabUrl } = Utils.parseItemInfoTable($doc);
+    return {
+      ...Utils.parseItemDocument($doc),
+      content: Utils.parseItemContent($doc),
+      infoRows,
+      tabUrl,
+    };
+  }
+
   /** 从模组页 DOM 中解析模组信息，返回节点与 `classData` */
   static parseClassDocument($doc: JQuery = $(document)) {
     const name = $doc.find(".class-title h3");
@@ -1637,6 +1790,37 @@ export class Utils {
         abbr: abbr.text().slice(1, -1),
         cover: $doc.find(".class-cover-image img").attr("src"),
       } as Class,
+    };
+  }
+
+  /** 从模组页中解析正文 HTML */
+  static parseClassContent($doc: JQuery = $(document)) {
+    return $doc.find(".class-menu-main .text-area.common-text.font14").first().html() ?? "";
+  }
+
+  /** 从模组页中解析状态 / 开源标签（含站点配色编号与悬浮说明） */
+  static parseClassTag($doc: JQuery, type: "status" | "source"): ClassPreviewTag | undefined {
+    const $tag = $doc.find(`.class-title .class-${type}`).first();
+    if (!$tag.length) return;
+    const text = $tag.text().trim();
+    if (!text) return;
+    const level = ($tag.attr("class") ?? "").match(new RegExp(`${type}-(\\d+)`))?.[1];
+    return {
+      text,
+      level: level === undefined ? undefined : Number(level),
+      description: $tag.attr("data-original-title") ?? $tag.attr("title") ?? undefined,
+    };
+  }
+
+  /** 从模组页中解析预览所需的完整结构化数据 */
+  static parseClassPreview($doc: JQuery = $(document)): ClassPreview {
+    const { classData } = Utils.parseClassDocument($doc);
+    return {
+      ...classData,
+      id: 0,
+      content: Utils.parseClassContent($doc),
+      status: Utils.parseClassTag($doc, "status"),
+      source: Utils.parseClassTag($doc, "source"),
     };
   }
 
@@ -1663,8 +1847,7 @@ export class Utils {
       item.largeIcon || Utils.appendBase64ImgPrefix(Utils.getImageURLByItemID(item.id, 128)) || "";
     data["is-general-node"] = "0";
     data["is-general-parents"] = "0";
-    if (item.OredictList && item.OredictList.length <= 2)
-      data["oredict"] = item.OredictList.slice(1, -1).replaceAll(", ", ",");
+    if (item.OredictList) data["oredict"] = Utils.parseOredictList(item.OredictList).join(",");
     if (item.maxStackSize != undefined) data["maxstack"] = item.maxStackSize.toString();
     // if (item.tools) data["tools"] = item.tools;
 

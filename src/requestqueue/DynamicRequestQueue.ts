@@ -18,9 +18,9 @@ import type { Logger } from "../widget/logger/Logger";
  * - `results` 用 `push` 而非下标对齐，且**只收有效结果**（下标无从得知，顺序即语义）。
  *
  * 遍历进度不再是 `progress`，而是子类自己的状态（如「已扫过的区间长度」），子类需要把它挂到
- * `execution` 上——这正是 `preExecution` 存在的原因。
+ * `ctx` 上（启动后原样并入 `execution.ctx`）——这正是 `ctx` 存在的原因。
  */
-export abstract class DynamicRequestQueue extends RequestQueue {
+export abstract class DynamicRequestQueue<T, R> extends RequestQueue<T, R> {
   /**
    * @param minInterval 单个请求派发前的最小等待（ms）
    * @param logger 进度输出目标
@@ -38,30 +38,26 @@ export abstract class DynamicRequestQueue extends RequestQueue {
   /**
    * 回收结果并决定下一个请求——动态队列的「心跳」，取代了基类里按 `progress` 依次派发的部分。
    *
-   * 顺序很重要：先把有效结果落进 `results`（之后才可能触发备份），再滑动窗口；
-   * 搜完时直接清掉备份，避免下次运行误以为「还有断点可续」。
+   * 顺序很重要：先把有效结果落进 `results`（自动备份的计数基准就取自这里），再滑动窗口。
    */
-  override storeResult(result: RequestResult) {
+  override storeResult(result: RequestResult<R>) {
     if (!this.execution) return;
     // 注意用的是 truthy 判断：`onCallback` 返回 0 / "" 之类会被当作无效结果丢弃
-    const canRestore = result?.success && result?.value;
-    if (canRestore) {
+    if (result?.success && result?.value) {
       // 追加而非按下标写入：动态队列的 `queue` 只有一个槽位，下标失去意义
-      this.execution.results.push(result.value);
+      this.execution.results.push(result);
     }
     const nextRequest = this.getNextRequest(result);
     if (nextRequest) {
       // 窗口只前进一格，基类随即按同一节奏派发下一个
       this.execution.progress = 0;
       this.execution.queue[0] = nextRequest;
-    } else {
-      this.backupManager.clear();
     }
-    if (canRestore) {
-      if (this.execution.results.length % RequestQueue.BACKUP_FREQUENCY === 0) {
-        this.tryBackup();
-      }
-    }
+  }
+
+  /** 动态队列按「已回收的成功结果数」计：`progress` 每轮都会归零，不能作为备份依据 */
+  protected override getBackupMarker() {
+    return this.execution?.results.length ?? 0;
   }
 
   /**
@@ -70,5 +66,5 @@ export abstract class DynamicRequestQueue extends RequestQueue {
    * @param _result 刚回收的结果（含 `index`/`success`/`value`），子类可用它决定跳过与否
    * @returns 下一个请求；返回 `null` 表示搜索结束
    */
-  abstract getNextRequest(_result: RequestResult): AppRequest | null;
+  abstract getNextRequest(_result: RequestResult<R>): AppRequest | null;
 }

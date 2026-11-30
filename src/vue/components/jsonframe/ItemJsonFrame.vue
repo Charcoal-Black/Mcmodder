@@ -475,25 +475,23 @@ function idbRepo() {
 function parseText(text: string) {
   let success = 0,
     fail = 0,
-    save: Item[] = [];
-  const entries = text.split("\n");
-  entries.forEach((item) => {
-    item = item.trim();
-    if (!item) return;
+    skip = 0;
+  const save: Item[] = [];
+  for (const line of text.split("\n")) {
+    const entry = line.trim();
+    if (!entry) continue;
     try {
-      const data = JSON.parse(item) as UnpurifiedItem;
-      if (data.hasOwnProperty("maxStacksSize")) {
-        data.maxStackSize = data.maxStacksSize;
-        delete data.maxStacksSize;
+      const data = JSON.parse(entry) as UnpurifiedItem;
+      if (data.kind && data.kind !== "item") {
+        // MAEx 的合并文件：实体/效果/流体的行不属于物品
+        skip++;
+        continue;
       }
-      if (data.hasOwnProperty("CreativeTabName")) {
-        data.creativeTabName = data.CreativeTabName;
-        delete data.CreativeTabName;
-      }
-      data.smallIcon = Utils.appendBase64ImgPrefix(data.smallIcon);
-      data.largeIcon = Utils.appendBase64ImgPrefix(data.largeIcon);
+      const item = Utils.normalizeExportedItem(data);
+      item.smallIcon = Utils.appendBase64ImgPrefix(item.smallIcon);
+      item.largeIcon = Utils.appendBase64ImgPrefix(item.largeIcon);
       success++;
-      save.push(data);
+      save.push(item);
     } catch (err) {
       if (!fail) {
         // 只输出第一条错误信息，要不然卡死了 >_<
@@ -501,10 +499,11 @@ function parseText(text: string) {
       }
       fail++;
     }
-  });
+  }
   return {
     success: success,
     fail: fail,
+    skip: skip,
     result: save,
   };
 }

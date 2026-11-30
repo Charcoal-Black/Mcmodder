@@ -12,6 +12,7 @@ import { ScheduleRequestUtils } from "./schedulerequest/ScheduleRequestUtils";
 import { StorageBuffer } from "./StorageBuffer";
 import { ModalBroadcaster } from "./modal/ModalBroadcaster";
 import { RequestToastBroadcaster } from "./widget/toast/RequestToastBroadcaster";
+import { LinkPreviewPopoverController } from "./widget/popover/LinkPreviewPopoverController";
 import { AdvancedUEditor } from "./ueditor/AdvancedUEditor";
 import { UEditor } from "./ueditor/UEditor";
 import { Utils, type ThemeColorSet } from "./Utils";
@@ -25,7 +26,7 @@ import { SupabaseUtils } from "./supabase/SupabaseUtils";
 import { AttitudeSystem } from "./attitude/AttitudeSystem";
 import { Splash3D } from "./widget/Splash3D";
 import { EchartsUtils } from "./echarts/EChartsUtils";
-import { createApp } from "vue";
+import { createApp, watch } from "vue";
 import FavUser from "./vue/components/FavUser.vue";
 import ProfileSelector from "./vue/components/ProfileSelector.vue";
 import { ConfigRepository } from "./config/ConfigRepository.ts";
@@ -71,10 +72,14 @@ export class Mcmodder {
   /** 站点自身的未读消息数（页头铃铛的基底，自定义表态数在此之上叠加） */
   private msgSiteCount = 0;
   private readonly titleNode = $("title");
-  private readonly linkPendingSet = new Set<string>();
-  private readonly linkContentDictionary: Record<string, string> = {};
+  /** 已登记资料链接预览的链接（`updateItemTooltip` 会被多次调用，避免重复登记） */
+  private readonly linkPreviewRegistered = new WeakSet<HTMLAnchorElement>();
   private readonly elementColorDictionary: Map<HTMLElement, string> = new Map();
   private readonly elementColorCache: Map<string, string> = new Map();
+  /** 当前页面是否已经由本脚本写入过背景（夜间模式切换时需要据此替换或撤销） */
+  private backgroundApplied = false;
+  /** 写入背景前 body 上的内联背景，撤销时原样恢复 */
+  private originalBodyBackground: { background: string; backgroundSize: string } | null = null;
 
   constructor() {
     this.isV4 = typeof fuc_topmenu_v4 === "function";
@@ -105,6 +110,9 @@ export class Mcmodder {
 
     this.configRepository = new ConfigRepository(this);
     this.web = new WebFetchUtils(this, this.configRepository);
+
+    // 图池要在 StyleLoader 生成背景 CSS 之前读进内存（那里是同步流程）
+    BackgroundPool.init(this.configRepository);
 
     this.echartsUtils = new EchartsUtils(this);
 
@@ -154,6 +162,7 @@ export class Mcmodder {
   updateItemTooltip() {
     // 鼠标悬浮预览介绍
     if (this.configRepository.getSettings("hoverDescription")) {
+      // 这些区域站点自带悬浮预览，先摘掉其事件，避免与本脚本的弹出框叠加
       $(".common-imglist li, .item-list-type-right span, .relation a").off();
       $("a")
         .filter((_, e) => {
@@ -163,132 +172,40 @@ export class Mcmodder {
             /\/\/www1?\.mcmod\.cn\/class\/[0-9]*\.html/.test(href)
           );
         })
-        .filter((_, _c) => {
-          const c = $(_c);
-          if (c.parents(".mcmodder-item-link").length) return false;
+        .filter((_, e) => {
+          const c = $(e);
+          if (c.closest(".mcmodder-popover").length) return false;
+          if (c.closest(".modlist-block .title").length) return false;
           if (c.parent().hasClass("item-table-hover")) return false;
           return true;
         })
-        .addClass("mcmodder-item-link")
-        .removeAttr("title");
-      $(".modlist-block .title a").removeClass("mcmodder-item-link");
-      $(".mcmodder-item-link[data-toggle=tooltip]:not([data-html])").each((_, e) => {
-        $(e).tooltip("dispose");
-        // 强制序列化终极邪道
-        // eslint-disable-next-line no-self-assign
-        e.outerHTML = e.outerHTML;
-      });
-      $(".mcmodder-item-link").each((_, e) => {
-        const href = (e as HTMLAnchorElement).href;
-        $(e).attr({
-          "data-source-url": href.split("mcmod.cn/")[1],
-          "data-toggle": "tooltip",
-          "data-html": "true",
-          "data-original-title": `
-            <div class="mcmodder-preview-container" data-source-url="${href.split("mcmod.cn/")[1]}">
-              <div class="mcmodder-preview-frame maintext">
-                <div class="mcmodder-loading"></div>
-              </div>
-            </div>
-          `,
-        });
-      });
-      document.addEventListener("pointerover", async (e) => {
-        const target = e.target;
-        if (!(
-          target instanceof HTMLAnchorElement && target.classList.contains("mcmodder-item-link")
-        )) {
-          return;
-        }
-        await Utils.sleep(250);
-        const sourceUrl = $(target).attr("data-source-url");
-        const previewContainer = $(`.mcmodder-preview-container[data-source-url="${sourceUrl}"]`);
-        const previewFrame = previewContainer.find(`.mcmodder-preview-frame`);
-        const describedby = $(target).attr("aria-describedby");
-        if (!describedby) return;
-        const tooltip = $("#" + describedby);
-        if (!tooltip.length || !tooltip.hasClass("show")) return;
-        if (previewFrame.attr("data-status")) return;
-        const storagedContent = this.linkContentDictionary[sourceUrl];
-        if (storagedContent !== undefined) {
-          previewFrame.attr("data-status", "fulfilled");
-          $(target).attr("data-original-title", storagedContent);
-          previewFrame.children().html(storagedContent);
-          return;
-        }
-        if (this.linkPendingSet.has(sourceUrl)) return;
-        previewFrame.attr("data-status", "pending");
-        this.linkPendingSet.add(sourceUrl);
-        await Utils.sleep(750);
-        const resp = await this.web.createRequest(
-          {
-            url: target.href,
-            method: "GET",
-            anonymous: true,
-          },
-          "链接预览",
-        );
-        if (!resp.responseXML) return;
-        if (previewFrame.attr("data-status") === "fulfilled") return;
-        const doc = $(resp.responseXML);
-        doc.find(".itemname > .tool").remove();
-        doc.find(".quote_text legend a").last().remove();
-        previewFrame.html(
-          doc.find(".item-content, .class-menu-main .text-area.font14").first().html(),
-        );
-        if (previewFrame.text() === "暂无简介，欢迎协助完善。") {
-          previewFrame.html('<span class="mcmodder-common-danger">该资料正文暂无介绍...</span>');
-        }
-        if (sourceUrl.includes("item/")) {
-          doc
-            .find(".itemname")
-            .first()
-            .insertBefore(previewFrame.children().first())
-            .find("h5")
-            .each((_, h5) => {
-              const keywords = doc.find("meta[name=keywords]").attr("content").split(",");
-              let textContent = h5.textContent;
-              if (keywords[1]) {
-                textContent = ("<a>" + textContent).replace(
-                  ` (${keywords[1]})`,
-                  `</a> <span class="item-h5-ename"><a>${keywords[1]}</a></span>`,
-                );
-              } else {
-                textContent = `<a>${textContent}</a>`;
-              }
-              h5.innerHTML = textContent;
-            });
-        } else if (sourceUrl.includes("class/")) {
-          doc.find(".class-title").first().insertBefore(previewFrame.children().first());
-        }
-        const rightTable = doc.find(".item-data .item-info-table").first();
-        rightTable.removeClass("righttable").insertBefore(previewFrame);
-        const showImg = (c: Element) => (c.outerHTML = c.outerHTML.replaceAll("data-src=", "src="));
-        rightTable.find("img").each((_, img) => {
-          showImg(img);
-        });
-        const mcicons = $("#icon-toughness-empty");
-        if (!mcicons.length) {
-          const module = import.meta.glob("./html/mcicons.html", {
-            query: "?raw",
-            eager: true,
+        .each((_, e) => {
+          const link = e as HTMLAnchorElement;
+          if (this.linkPreviewRegistered.has(link)) return;
+          this.linkPreviewRegistered.add(link);
+
+          const $link = $(link);
+          // 站点可能已经初始化过 tooltip，先销毁它，避免两套悬浮框同时出现
+          if (typeof $link.tooltip === "function" && $link.data("bs.tooltip")) {
+            $link.tooltip("dispose");
+          }
+          $link.removeAttr("title data-toggle data-original-title data-html data-placement");
+
+          const href = link.href;
+          const kind = href.includes("/item/") ? "item" : "class";
+          const id = Utils.abstractIDFromURL(href, kind);
+          if (!id) return;
+          const sourceUrl = new URL(href).pathname.replace(/^\//, "");
+          LinkPreviewPopoverController.instance.add(link, {
+            type: "linkPreview",
+            anchorElement: link,
+            parent: this,
+            href,
+            sourceUrl,
+            kind,
+            id,
           });
-          const mciconsHtml = (module["./html/mcicons.html"] as any).default as string;
-          $(mciconsHtml).prependTo(document.body);
-        }
-        if (this.configRepository.getSettings("hoverImage")) {
-          previewFrame.find("img").each((_, img) => {
-            showImg(img);
-            $(img).attr("src", $(img).attr("data-src"));
-          });
-        }
-        rightTable.find("tr").last().remove();
-        const final = previewContainer.prop("outerHTML");
-        $(target).attr("data-original-title", final);
-        this.linkContentDictionary[sourceUrl] = final;
-        this.linkPendingSet.delete(sourceUrl);
-        previewFrame.attr("data-status", "fulfilled");
-      });
+        });
     }
     Utils.updateAllTooltip();
   }
@@ -439,10 +356,14 @@ export class Mcmodder {
     GM_setValue("mcmodderSplashList", "");
   }
 
-  applyCustomFont(font: number) {
+  applyCustomFont(font: Settings["customFont"]) {
+    $("#mcmodder-style-font").remove();
     switch (font) {
       case 1: {
-        Utils.addStyle(`* {font-family: ${Values.assets.font.fontFamily[font]};}`);
+        Utils.addStyle(
+          `* {font-family: ${Values.assets.font.fontFamily[font]};}`,
+          "mcmodder-style-font",
+        );
         break;
       }
       case 2:
@@ -452,7 +373,10 @@ export class Mcmodder {
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
           <link href="${Values.assets.font.link[font]}" rel="stylesheet">
         `).appendTo("head");
-        Utils.addStyle(`* {font-family: ${Values.assets.font.fontFamily[font]};}`);
+        Utils.addStyle(
+          `* {font-family: ${Values.assets.font.fontFamily[font]};}`,
+          "mcmodder-style-font",
+        );
         break;
       }
     }
@@ -601,6 +525,44 @@ export class Mcmodder {
         e.style.setProperty("color", this.elementColorDictionary.get(e)!);
       });
     }
+    this.updateBackground();
+  }
+
+  /**
+   * 应用 / 撤销页面背景。
+   *
+   * 地址由 {@link BackgroundPool.resolve} 决定（图池优先，池空回落到内置默认图）。
+   * 当前主题没有可用背景时（旧版配置为 `none` 且图池为空），不动页面原有背景；
+   * 若之前是本脚本写上去的，则撤掉。
+   */
+  private updateBackground() {
+    const slot = this.isNightMode ? "night" : "day";
+    const body = $("body");
+    if (BackgroundPool.resolve(slot, this.configRepository) === null) {
+      if (this.backgroundApplied) {
+        body.css(this.originalBodyBackground ?? { background: "", "background-size": "" });
+        this.backgroundApplied = false;
+        this.originalBodyBackground = null;
+      }
+      return;
+    }
+    // 是否覆盖页面自带的背景：默认否（保守），只替换原本没有背景的页面；
+    // 用户可在设置里开启，强制用脚本背景覆盖站点/其他脚本设置的背景。
+    const overrideExisting = this.configRepository.getSettings("backgroundOverrideExisting");
+    if (!overrideExisting && !this.backgroundApplied && body.css("background-image") !== "none") {
+      return;
+    }
+    if (!this.backgroundApplied) {
+      this.originalBodyBackground = {
+        background: document.body.style.background,
+        backgroundSize: document.body.style.backgroundSize,
+      };
+    }
+    body.css({
+      background: "var(--mcmodder-image-background)",
+      "background-size": "cover",
+    });
+    this.backgroundApplied = true;
   }
 
   updatePageWidth() {
@@ -650,6 +612,8 @@ export class Mcmodder {
     this.configRepository.watchSettingsRef("nightMode", () => this.updateNightMode());
     this.configRepository.watchSettingsRef("preferredWiderScreen", () => this.updatePageWidth());
     this.configRepository.watchSettingsRef("attitudeTwemoji", () => this.updateAttitudeFont());
+    // 设置面板增删图片后重新应用背景（当前主题被禁用时会撤掉脚本写入的背景）
+    watch(BackgroundPool.revision, () => this.updateBackground());
   }
 
   main() {
@@ -664,10 +628,13 @@ export class Mcmodder {
       this.configRepository.setSettings("customFont", 2);
     }
 
-    const customFont = this.configRepository.getSettings("customFont");
-    if (customFont) {
-      this.applyCustomFont(customFont);
-    }
+    watch(
+      () => this.configRepository.getSettingsRef("customFont", 0 as const).value,
+      (newValue) => this.applyCustomFont(newValue),
+      {
+        immediate: true,
+      },
+    );
 
     // 关闭主页&整合包区广告
     $("span")
@@ -766,20 +733,6 @@ export class Mcmodder {
     ).addClass("mcmodder-content-block");
     $(".common-nav .line").html('<i class="fa fa-chevron-right" />');
     $(".oredict-ad, .worldgen-list-ad").remove();
-    // 是否覆盖页面自带的背景：默认否（保守），只替换原本没有背景的页面；
-    // 用户可在设置里开启，强制用脚本背景覆盖站点/其他脚本设置的背景。
-    const overrideExisting = this.configRepository.getSettings("backgroundOverrideExisting");
-    const hasLocalBackground =
-      BackgroundPool.getImages("day").length > 0 || BackgroundPool.getImages("night").length > 0;
-    if (hasLocalBackground || this.configRepository.getSettings("defaultBackground") != "none") {
-      $("body")
-        .filter((_, c) => overrideExisting || $(c).css("background-image") === "none")
-        .css({
-          background: "var(--mcmodder-image-background)",
-          "background-size": "cover",
-        });
-    }
-
     // 个人菜单
     if (/* this.configRepository.getSettings("mcmodderUI") */ true) {
       const insertPos = $(".header-user .header-layer-block:first-child()");

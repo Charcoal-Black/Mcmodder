@@ -39,7 +39,7 @@ type ArrayToMap<
   T extends ReadonlyArray<Record<PropertyKey, unknown>>,
   K extends keyof ElementOf<T>,
 > = {
-  [V in ElementOf<T>[K]]: Extract<ElementOf<T>, { [P in K]: V }>;
+  [V in Extract<ElementOf<T>[K], PropertyKey>]: Extract<ElementOf<T>, { [P in K]: V }>;
 };
 
 type ArrayToMap2<
@@ -47,7 +47,7 @@ type ArrayToMap2<
   K extends keyof ElementOf<T>,
   K2 extends keyof ElementOf<T>,
 > = {
-  [V in ElementOf<T>[K]]: Extract<ElementOf<T>, { [P in K]: V }>[K2];
+  [V in Extract<ElementOf<T>[K], PropertyKey>]: Extract<ElementOf<T>, { [P in K]: V }>[K2];
 };
 
 type WithDefault<T, V> =
@@ -209,8 +209,6 @@ interface Settings {
   enableLive2D: boolean;
   enableAprilFools: boolean;
   autoCheckin: boolean;
-  defaultBackground: string;
-  defaultNightBackground: string;
   /** 白天本地图池（仅记录数量，图片实体在 GM storage） */
   backgroundPoolDay: number;
   /** 夜间本地图池（仅记录数量，图片实体在 GM storage） */
@@ -343,12 +341,13 @@ interface Settings {
   jsonDatabase?: string[];
   useSupabase?: boolean;
   customAttitude?: boolean;
+  defaultBackground?: string;
+  defaultNightBackground?: string;
 }
 
-interface OnlineSettings {
-  anonymiseSplashContributor: boolean;
-  showUserBadge: boolean;
-}
+type OnlineSettings = ConfigurableSettings & {
+  readonly syncWithSupabase: true;
+};
 
 interface SettingsSection {
   id: string;
@@ -404,7 +403,7 @@ type ConfigurableSettingsOptions = {
  * @template V 配置项默认值的类型。
  * @template R 输入范围的类型，取 `never` 表示该输入类型不接受范围。
  */
-interface ConfigParamsBase<T extends ConfigurableSettings["id"], V, R> {
+interface ConfigParamsBase<T, V, R> {
   /** 配置项字段名 */
   id: T;
   /** 配置项标题 */
@@ -418,15 +417,11 @@ interface ConfigParamsBase<T extends ConfigurableSettings["id"], V, R> {
   /** 可见性，缺省为始终可见 */
   visible?: (ctx: ConfigVisibilityContext) => boolean | undefined;
   /** 配置项需要与云端同步 */
-  syncWithSupabase?: T extends keyof OnlineSettings ? true : false;
+  syncWithSupabase?: boolean;
 }
 
 /** 复选框类配置项 */
-interface CheckboxConfigParams extends ConfigParamsBase<
-  KeysOfType<Required<Settings>, boolean>,
-  boolean,
-  never
-> {
+interface CheckboxConfigParams extends ConfigParamsBase<string, boolean, never> {
   type: "checkbox";
 }
 
@@ -610,9 +605,9 @@ interface Item {
    * 以单个逗号 `,` 不带空格分隔
    *
    * 每项无引号 `""` 包裹，无前缀 `#`；
-   * 最外层*无*方括号 `[]`
+   * 最外层*有*方括号 `[]`
    *
-   * 合法的例子: `minecraft:piglin_loved,forge:ingots/gold`
+   * 合法的例子: `[minecraft:piglin_loved,forge:ingots/gold]`
    */
   OredictList?: string;
   /**
@@ -639,11 +634,40 @@ interface Item {
 }
 type ItemList = Item[];
 
-interface UnpurifiedItem extends Item {
-  /** 对应原 maxStackSize */
+/** 资料预览右侧信息表中的一行（资料分类、最大堆叠等） */
+interface LinkPreviewInfoRow {
+  /** 字段名（已去掉末尾的冒号） */
+  label: string;
+  /** 字段值的纯文本 */
+  value: string;
+  /** 字段值中第一个链接的绝对地址 */
+  href?: string;
+}
+
+/** 物品资料预览：`getItemByID(id, true)` 在 `Item` 之外额外解析出的内容 */
+interface ItemPreview extends Item {
+  /** 正文 HTML（已移除引用框中的编辑链接） */
+  content: string;
+  /** 右侧信息表解析出的结构化行 */
+  infoRows: LinkPreviewInfoRow[];
+  /** 合成 / 用途页链接 */
+  tabUrl?: string;
+}
+
+/** 各导出器导出的物品数据，需经 `ItemJsonFrame.parseText` 归一化后才能作为 {@link Item} 使用 */
+interface UnpurifiedItem extends Omit<Item, "maxStackSize" | "maxDurability"> {
+  /** 对应原 maxStackSize（IRR、IconR 的 Forge 移植、LMS、MAEx） */
   maxStacksSize?: number;
-  /** 对应原 creativeTabName */
+  /** 对应原 creativeTabName（Darknight 的移植不输出该字段） */
   CreativeTabName?: string;
+  /** IconR v2 会把堆叠数与耐久序列化成字符串 */
+  maxStackSize?: number | string;
+  /** 同上，IconR v2 为字符串 */
+  maxDurability?: number | string;
+  /** IconR v2 的物品标签，以数组形式输出，需转换为 {@link Item.OredictList} */
+  TagList?: string[] | string;
+  /** MAEx 的合并文件（`<ns>_all.json`）用该字段区分物品/实体/效果/流体 */
+  kind?: string;
 }
 
 interface ItemIcon {
@@ -658,6 +682,26 @@ interface Class {
   englishName: string;
   abbr: string;
   cover?: string;
+}
+
+/** 模组状态 / 开源状态的展示信息 */
+interface ClassPreviewTag {
+  /** 站点显示的文字（如「活跃」「开源」） */
+  text: string;
+  /** 站点样式编号，对应 `status-N` / `source-N` */
+  level?: number;
+  /** 悬浮说明 */
+  description?: string;
+}
+
+/** 模组资料预览：`getClassByID(id, true)` 在 `Class` 之外额外解析出的内容 */
+interface ClassPreview extends Class {
+  /** 正文 HTML */
+  content: string;
+  /** 更新状态（如「活跃」「停更」） */
+  status?: ClassPreviewTag;
+  /** 开源状态 */
+  source?: ClassPreviewTag;
 }
 
 interface Author {
@@ -1044,8 +1088,14 @@ type StickerViewerOption = import("./props").StickerViewerOption;
 
 type AttitudeReactorsOption = import("./props").AttitudeReactorsOption;
 
+type LinkPreviewOption = import("./props").LinkPreviewOption;
+
 type PopoverOption =
-  InputListOption | AttitudePickerState | StickerViewerOption | AttitudeReactorsOption;
+  | InputListOption
+  | AttitudePickerState
+  | StickerViewerOption
+  | AttitudeReactorsOption
+  | LinkPreviewOption;
 
 interface McmodEditorInnerMetaData {
   /**
@@ -1692,7 +1742,7 @@ interface McmodAuthorEditorInnerData {
    *
    * 编辑团队的作者信息时，只能添加已经被收录的作者，而不能像编辑模组那样顺带新建作者。
    */
-  member?: ElementOf<Required<Required<McmodClassEditorInnerData>["author"]>["link"]>[];
+  member?: Required<Required<McmodClassEditorInnerData>["author"]>["link"];
 
   /**
    * > 填写个人作者/开发团队的名称，如有需要，可增加更多昵称，但只能设置其中一个为主要名称。
@@ -1828,7 +1878,7 @@ interface McmodAuthorEditorInnerData {
    *
    * 编辑团队的作者信息时，只能添加已经被收录的作者，而不能像编辑模组那样顺带新建作者。
    */
-  member?: ElementOf<Required<Required<McmodClassEditorInnerData>["author"]>["link"]>;
+  member?: Required<Required<McmodClassEditorInnerData>["author"]>["link"];
 
   /**
    * > 填写个人作者/开发团队的名称，如有需要，可增加更多昵称，但只能设置其中一个为主要名称。
@@ -1989,7 +2039,7 @@ interface InputControlRef<T> {
 }
 
 interface InputLimit {
-  readonly type: import("../config/ConfigUtils").InputType;
+  readonly type: InputType;
   readonly range?: InputValueRange;
 }
 
@@ -2014,7 +2064,7 @@ interface InputValidInfo<T> {
 interface ConfigOption extends InputOption {
   readonly title: string;
   readonly description: string;
-  readonly permission: import("../config/ConfigUtils").Permission;
+  readonly permission: Permission;
   readonly suggestion?: InputSimplifiedSuggestion[];
 }
 
@@ -2159,7 +2209,7 @@ type ModalBroadcastRecord = {
 }[keyof ModalTypeTypes];
 
 /** 某个弹窗类型的 payload 类型：取其 `option` 字段（各弹窗类自行声明，如 `NewVerificationModalOption`） */
-type ModalOption<T> = T["option"];
+type ModalOption<T extends import("../modal/ModalType.ts").ModalType> = T["option"];
 
 /**
  * 跨标签页请求提示记录。
@@ -2260,10 +2310,15 @@ interface JsonFrameTool {
 }
 
 interface ItemJsonFrameConfig {
+  /** 要爬取的目标模组 ID */
   classID: number;
+  /** 要爬取的资料类型 ID */
   typeID: number;
+  /** 是否启用了「访问潜在资料」 */
   infer: boolean;
+  /** 是否启用了「保存完整数据」 */
   getall: boolean;
+  /** 是否启用了「保存物品图标」 */
   geticon: boolean;
 }
 
@@ -2286,29 +2341,31 @@ type JsonStorage<T extends TableAcceptable> = Record<string, T[]>;
 interface AppRequest {
   config: import("$").GmXmlhttpRequestOption<"text", unknown>;
 }
-type RequestList = AppRequest[];
+type AppRequestList = AppRequest[];
 
-interface RequestResult {
+interface RequestResult<R> {
+  /** 请求在 `queue` 中的下标（动态队列里只反映派发时的窗口下标，仅供参考） */
   index?: number;
+  /** 请求是否成功拿到响应并解析出结果；失败项不会被回收进 `results` */
   success?: boolean;
-  // 网络通信牛逼
-  // eslint-disable-next-line
-  value?: any;
+  /** {@link RequestQueue.onCallback} 的返回值；解析不出有效内容时为 `null` */
+  value: R | null;
 }
 
-interface RequestQueueExecution {
-  // 网络通信牛逼
-  // eslint-disable-next-line
-  [key: string]: any;
+interface RequestQueueExecution<C, R> {
+  /** 当前正在飞的请求索引集合 */
   runningIndex: Set<number>;
-  queue: RequestList;
-  results: RequestResult[];
+  /** 需要处理的所有请求 */
+  queue: AppRequestList;
+  /** 已经处理完成的请求结果 */
+  results: RequestResult<R>[];
+  /** 进度 */
   progress: number;
+  /** 子类上下文：启动前由子类提供，随备份一起持久化 */
+  ctx: C;
 }
 
-type RequestQueuePreExecution = Partial<RequestQueueExecution>;
-
-type RequestQueueBackup = Omit<RequestQueueExecution, "runningIndex"> & {
+type RequestQueueBackup<C, R> = Omit<RequestQueueExecution<C, R>, "runningIndex"> & {
   runningIndex: number[];
 };
 

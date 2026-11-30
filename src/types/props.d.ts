@@ -47,11 +47,13 @@ export interface GenericJsonFrameProps<T extends TableAcceptable>
   allowedKeys: readonly string[];
   indexedKeys: readonly string[];
   opts?: {
-    gmStorageRepo?: () => GMStorageRepository<T>;
+    gmStorageRepo?: () => import("../jsonframe/repository/GMStorageRepository").GMStorageRepository<T>;
     idbRepo?: () => import("../jsonframe/repository/IDBRepository").IDBRepository<T>;
     parseText?: (text: string) => {
       success: number;
       fail: number;
+      /** 识别出但不属于本文件类型的记录数（如 MAEx 合并文件中的实体/效果行） */
+      skip?: number;
       result: T[];
     };
     more?: () => void;
@@ -230,6 +232,24 @@ export interface StickerViewerOption extends PopoverBaseOption {
   /** 贴纸数量上下文，供用户列表组件预渲染相应数量的骨架行 */
   stickerCount?: number;
   attitudeType?: string;
+}
+
+/**
+ * 资料链接预览的选项：鼠标悬停在正文中的物品 / 类资料链接上时弹出。
+ *
+ * 预览内容由组件自行抓取并缓存，选项只描述「预览哪一个资料页」。
+ */
+export interface LinkPreviewOption extends PopoverBaseOption {
+  type: "linkPreview";
+  parent: import("../Mcmodder").Mcmodder;
+  /** 资料页的完整链接（请求地址） */
+  href: string;
+  /** 资料页的相对路径（如 `item/123.html`），用作内容缓存键 */
+  sourceUrl: string;
+  /** 目标资料类型 */
+  kind: "item" | "class";
+  /** 目标资料 ID */
+  id: number;
 }
 
 /** 弹出框控制器的跨实例查询接口：定位弹出框根节点、追溯其锚点 */

@@ -86,8 +86,12 @@ html:not(.dark) .mcmodder-format-color {
   background-color: var(--mcmodder-tca3);
 }
 :root {
+  /* 中文显式回退到无衬线：Firefox 下 monospace 泛型的 CJK 回退是宋体系（衬线、
+     小字号发虚），Chromium 则回退雅黑——同一段代码两种观感。栈内先钉死 CJK 无衬线，
+     两个引擎一致。等宽中文与宋体同为全角，代码块对齐不受影响。 */
   --mcmodder-font-monospace:
-    SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", "Microsoft YaHei",
+    "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", monospace;
   --mcmodder-cursor-hand: url(//www.mcmod.cn/images/cursor/hand.png), auto;
   --mcmodder-animation-shinyborder: mcmodder-shinyborder 2s ease-in-out infinite alternate;
   --mcmodder-width-radius: calc(1em * var(--mcmodder-ratio-radius));
@@ -332,7 +336,8 @@ body .uknowtoomuch:hover {
 .center-item-popover-p,
 .center-item-popover-title,
 .sweet-alert h2,
-.version-content-right .title .name {
+.version-content-right .title .name,
+.name-list .name-setmain {
   color: var(--mcmodder-color-text-dark1);
 }
 .class_block .left .list .frame,
@@ -426,7 +431,9 @@ body .copyleft a:hover,
 .nav-frame .links a:hover .title,
 .common-center .links a:hover .icon svg,
 .common-center .links a:hover .icon i,
-.version-content-right .title .tools span a:hover {
+.version-content-right .title .tools span a:hover,
+.name-setmain:hover,
+.pointer:hover {
   color: var(--mcmodder-color-accent-dark2);
 }
 .recent-buttons .refresh,
@@ -597,6 +604,27 @@ body .top-main .pulldown .top_content,
 #license-frame .license-list .license-group li.ui-sortable-helper {
   border-color: transparent;
 }
+.relation-list .relation-remove,
+.modlist-list .modlist-remove,
+.license-list .modlist-remove,
+.tools-list .tools-remove,
+.author-list .author-remove,
+.others-list .others-remove,
+.bind-list .relation-remove,
+.name-list .name-remove,
+.name-list li.main a,
+.name-list li.main input,
+.name-list li.main input::placeholder {
+  color: var(--mcmodder-color-danger-dark2);
+}
+.member-list .member-head-select {
+  display: inline-flex;
+}
+.member-row {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+}
 .form-control,
 .bootstrap-tagsinput,
 input,
@@ -656,9 +684,8 @@ body .top-main .pulldown .top_content {
   right: 0.5em;
 }
 .item-shortcut-left {
-  float: right;
   opacity: 0.5;
-  margin-left: 0.5em;
+  margin-left: auto;
 }
 .mcmodder-task-tip {
   width: 320px;
@@ -1318,42 +1345,9 @@ body:not(.view),
 .edit-dataverify-frame ul.info li {
   color: var(--mcmodder-color-verifyframe-info);
 }
-.mcmodder-preview-frame {
-  overflow: hidden;
-  max-width: 600px;
-  max-height: 400px;
-  text-align: left;
-  display: inline-block;
-}
-.mcmodder-preview-frame img {
-  max-height: 135px;
-  max-width: 240px;
-}
 #mcmodder-splash-text {
   width: 100%;
   height: 300px;
-}
-.tooltip .item-info-table {
-  display: inline-block;
-  width: unset;
-  vertical-align: top;
-  margin: 2em 1em 0 0;
-}
-.mcmodder-preview-frame .quote_text legend {
-  font-size: 12px;
-  color: var(--mcmodder-color-text-dark2);
-}
-.mcmodder-preview-frame.overflown {
-  position: relative;
-}
-.mcmodder-preview-frame.overflown:after {
-  content: "......";
-  vertical-align: bottom;
-  text-align: center;
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  background-image: linear-gradient(180deg, #0000, var(--mcmodder-color-background));
 }
 .comment-quote-block,
 .comment-skip-block,
@@ -1408,6 +1402,7 @@ div#mcmodder-text-result {
   border: 1px solid var(--mcmodder-color-primary-transparent1);
   color: var(--mcmodder-color-text);
   max-height: 300px;
+  margin: 4px;
   padding: 0.25em;
   font-size: 12px;
   overscroll-behavior-y: contain;
@@ -1816,50 +1811,89 @@ body .top-main .pulldown .arrow {
   font-size: 75%;
   margin-left: 0.375em;
 }
-.mcmodder-text-stats {
+/* 统计条控件簇：统一高度并垂直居中；模式下拉现在是 100px 固定宽 + 16px 字号，
+   「按字对比」会被省略号截掉一个字符。这里给控件统一 26px 高、14px 字号，
+   下拉按 7.5em 自适应；皮肤层（mcmodderUI.css 后注入）给整簇加的 padding/阴影
+   一并压掉，右缘才能与统计条对齐。 */
+#mcmodder-text-area .mcmodder-text-stats {
   display: flex;
-  gap: var(--mcmodder-width-padding-3);
+  align-items: center;
+  gap: 0.3em;
   margin-bottom: 0.2em;
   overflow-x: auto;
 }
-.mcmodder-text-stats .stats-num > span,
-.mcmodder-text-stats .stats-opt {
+#mcmodder-text-area .mcmodder-text-stats .stats-num {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  padding: 4px;
+}
+#mcmodder-text-area .mcmodder-text-stats .stats-num > span {
   font-size: 14px;
   background-color: var(--mcmodder-color-background);
   margin-right: 0.5em;
   text-wrap: nowrap;
 }
-.mcmodder-text-stats .stats-num {
-  display: flex;
-  overflow-x: auto;
-}
-.mcmodder-text-stats .stats-opt {
+#mcmodder-text-area .mcmodder-text-stats .stats-opt {
   margin-left: auto;
   margin-right: 0;
   display: flex;
+  align-items: center;
   gap: 0.2em;
+  font-size: 14px;
+  padding: 4px;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
 }
-.mcmodder-text-stats .stats-opt > * {
-  padding: 0 5px;
-  border-radius: 0.2em;
-  display: inline-block;
+#mcmodder-text-area .mcmodder-text-stats .stats-opt > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 4px;
+  line-height: 1;
   text-align: center;
   color: var(--mcmodder-color-text);
 }
-.mcmodder-text-stats .stats-opt > a {
+#mcmodder-text-area .mcmodder-text-stats .stats-opt > .stats-opt-nav {
+  min-width: 4.5em;
+  font-variant-numeric: tabular-nums;
+  color: var(--mcmodder-color-text-dark1);
+}
+#mcmodder-text-area .mcmodder-text-stats .stats-opt > a {
   -webkit-user-select: none;
   user-select: none;
+  cursor: var(--mcmodder-cursor-hand);
 }
-.mcmodder-text-stats .stats-opt > a:hover {
+#mcmodder-text-area .mcmodder-text-stats .stats-opt > a:hover {
   background-color: var(--mcmodder-color-background-dark1);
 }
-.mcmodder-text-stats .stats-opt > .mcmodder-dropdown-container {
-  display: flex;
-  margin: 0;
+#mcmodder-text-area .mcmodder-text-stats .stats-opt > a.prev,
+#mcmodder-text-area .mcmodder-text-stats .stats-opt > a.next {
+  width: 24px;
+  padding: 0;
 }
-.mcmodder-text-stats .stats-opt > .mcmodder-dropdown-container > .mcmodder-dropdown-button {
-  width: 100px;
+#mcmodder-text-area .mcmodder-text-stats .stats-opt > .mcmodder-dropdown-container {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+}
+#mcmodder-text-area
+  .mcmodder-text-stats
+  .stats-opt
+  > .mcmodder-dropdown-container
+  > .mcmodder-dropdown-button {
+  width: 7.5em;
+  min-width: 7.5em;
   height: 100%;
+  padding: 0 1.8em 0 0.6em;
+  box-sizing: border-box;
+  font-size: 14px;
+  line-height: 1;
 }
 .mcmodder-scroll-indicator-horizontal {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
@@ -2507,10 +2541,6 @@ body .top-main .info .more-info .top_content a:hover,
   height: 100%;
   overflow: auto;
 }
-#mcmodder-json-upload {
-  font-size: 14px;
-  margin-top: var(--mcmodder-width-padding-2);
-}
 #mcmodder-markdown-it {
   display: block;
 }
@@ -2837,7 +2867,7 @@ html.dark .mcmodder-table-pointerover-tr > .mcmodder-table-pointerover-td {
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
-.mcmodder-input-option {
+.mcmodder-menu-option {
   width: 100%;
   display: flex;
   font-size: 14px;
@@ -2847,22 +2877,22 @@ html.dark .mcmodder-table-pointerover-tr > .mcmodder-table-pointerover-td {
   min-height: 24px;
   color: var(--mcmodder-color-text);
 }
-.mcmodder-input-option .text {
+.mcmodder-menu-option .text {
   max-width: 100%;
   overflow: clip;
   text-overflow: ellipsis;
   padding: 0;
 }
-.mcmodder-input-list.editable .mcmodder-input-option.selected .text {
+.mcmodder-menu-list.editable .mcmodder-menu-option.selected .text {
   max-width: calc(100% - 4 * var(--mcmodder-width-padding-3));
 }
-.mcmodder-input-option .text .desc,
-.mcmodder-input-option .text .alias {
+.mcmodder-menu-option .text .desc,
+.mcmodder-menu-option .text .alias {
   font-size: 12px;
   color: var(--mcmodder-color-text-dark2);
   margin-left: 5px;
 }
-.mcmodder-input-option .text .alias span:not(:first-child)::before {
+.mcmodder-menu-option .text .alias span:not(:first-child)::before {
   content: "; ";
 }
 .mcmodder-input-extraoptions {
@@ -2873,13 +2903,13 @@ html.dark .mcmodder-table-pointerover-tr > .mcmodder-table-pointerover-td {
   color: var(--mcmodder-color-text-dark2);
   padding-left: var(--mcmodder-width-padding-3);
 }
-.mcmodder-input-option.selected {
+.mcmodder-menu-option.selected {
   background-color: var(--mcmodder-color-primary-transparent1);
 }
-.mcmodder-input-option.selected .mcmodder-input-extraoptions {
+.mcmodder-menu-option.selected .mcmodder-input-extraoptions {
   display: block;
 }
-.mcmodder-input-option mark,
+.mcmodder-menu-option mark,
 .edit-autolink-list mark {
   padding: 0;
   color: var(--mcmodder-color-accent-dark2);
