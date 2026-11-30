@@ -424,6 +424,7 @@ body .copyleft a:hover,
 .common-center .maintext .quote_text legend a:hover,
 .common-center .maintext .itemname .tool li a:hover,
 .common-index-block .head-more:hover,
+#favorite-solt-sort-frame .modal-body li a:hover,
 .defaulthover a:hover,
 .body-content a:hover,
 .recent-buttons li a:hover,
@@ -1956,6 +1957,10 @@ body .top-main .pulldown .arrow {
   border-color: transparent;
   background-color: transparent;
 }
+#favorite-solt-sort-frame .modal-body li a {
+  border-left-color: var(--mcmodder-color-background-dark2);
+  color: var(--mcmodder-color-text);
+}
 .common-center .left .class-rating-block #class-rating {
   background: unset;
 }
@@ -2496,6 +2501,7 @@ div#editor-ueeditor {
 .mcmodder-slider-tap.focus,
 .center-main.favorite .favorite-slot-menu ol a:hover,
 .center-main.favorite .favorite-fold-list a:hover,
+body .center-main.favorite .favorite-slot-ul li .dropdown-menu a:hover,
 .list_block .menu li a:hover,
 .list_block .menu li a.on,
 .az_block .switch li:hover,
@@ -2507,7 +2513,7 @@ body .top-main .info .more-info .top_content a:hover,
 .news_block .left .text #edit_more:hover,
 .news_block .left .text #recent_more:hover,
 .top-main .navs .app-url .li:hover {
-  background-color: var(--mcmodder-color-accent);
+  background-color: var(--mcmodder-color-accent-transparent1);
   color: var(--mcmodder-color-text);
   text-decoration: none;
   /* border-color: var(--mcmodder-color-accent-dark1); */
