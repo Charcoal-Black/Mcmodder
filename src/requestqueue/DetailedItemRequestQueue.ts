@@ -1,7 +1,7 @@
 import type { GmResponseEvent } from "$";
 import { Mcmodder } from "../Mcmodder";
 import { Utils } from "../Utils";
-import { RequestQueue } from "./RequestQueue";
+import { WebRequestQueue } from "./WebRequestQueue";
 import { McmodderConsole } from "../widget/logger/Console";
 import type { Logger } from "../widget/logger/Logger";
 
@@ -16,7 +16,7 @@ import type { Logger } from "../widget/logger/Logger";
  * 直接用基类的循环即可。断点续传也由基类兜住：中断时 `execution`（其 `ctx` 含整个 `itemList`）
  * 被备份，下次运行直接接着跑，**不需要重新从 STEP 1 抓一遍**。
  */
-export class DetailedItemListRequestQueue extends RequestQueue<{ itemList: ItemList }, Item> {
+export class DetailedItemListRequestQueue extends WebRequestQueue<Item, { itemList: ItemList }> {
   /**
    * @param parent 组合根
    * @param id 队列标识，决定备份的存储键（`ItemJsonFrame` 里分了 `detailedRequestQueue` 与
@@ -39,7 +39,7 @@ export class DetailedItemListRequestQueue extends RequestQueue<{ itemList: ItemL
   protected override onCallback(
     resp: GmResponseEvent<"text", unknown>,
     index: number,
-    requestQueue: AppRequestList,
+    webRequestQueue: WebRequest[],
   ) {
     if (!resp.responseXML) return null;
     const doc = $(resp.responseXML);
@@ -50,7 +50,7 @@ export class DetailedItemListRequestQueue extends RequestQueue<{ itemList: ItemL
     const completed = index + 1;
     // 用下标当进度：静态队列的结果按 `queue` 下标对齐，且下标大体按派发顺序递增
     if (completed % 50 === 0) {
-      const total = requestQueue.length;
+      const total = webRequestQueue.length;
       this.logger.success(
         `${completed.toLocaleString()}/${total.toLocaleString()} 已完成 (${Utils.getPrecisionFormatter().format((completed / total) * 100)}%)`,
       );
@@ -62,9 +62,9 @@ export class DetailedItemListRequestQueue extends RequestQueue<{ itemList: ItemL
   /**
    * 抓取整份 `itemList` 的详细信息。
    *
-   * 两条路径交给 {@link RequestQueue.executeWithBackup}：存在备份 → 从断点续跑（此时 `itemList`
+   * 两条路径交给 {@link WebRequestQueue.executeWithBackup}：存在备份 → 从断点续跑（此时 `itemList`
    * 直接取自备份里的现场）；否则按 `itemList` 的长度**打洞**出一份等长的 `requestList`——
-   * 跳过的那几项留作空洞，基类会跳过它们并在对齐的结果数组里留空位（见 `execute` 中的 `hasOwnProperty` 判断）。
+   * 跳过的那几项留作空洞，基类会跳过它们并在对齐的结果数组里留空位（见 `RequestQueue.execute` 中的 `hasOwnProperty` 判断）。
    *
    * @param itemList 待补全的资料列表；会**就地**被返回对象合并修改
    * @returns 补全后的 `itemList`

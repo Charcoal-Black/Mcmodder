@@ -1,14 +1,14 @@
 import { Mcmodder } from "../Mcmodder";
-import { RequestQueue } from "./RequestQueue";
+import { WebRequestQueue } from "./WebRequestQueue";
 import type { Logger } from "../widget/logger/Logger";
 
 /**
- * 传统的 `RequestQueue` 只能对付静态队列。
+ * 传统的 `WebRequestQueue`（静态队列）只能对付请求表一开始就完全确定的场景。
  *
  * 如果队列中每个任务的信息都由前一个任务动态决定，那么无脑用这个！
  *
  * # 它怎么复用基类的循环
- * 基类的语义是「`queue` 有多长就派发多少个，下标逐一推进」。动态队列把 `queue` 永远维持成
+ * 基类 `RequestQueue` 的语义是「`queue` 有多长就派发多少个，下标逐一推进」。动态队列把 `queue` 永远维持成
  * **长度 1 的滑动窗口**：每回收一个结果就问子类「下一个请求是什么」，有就写回 `queue[0]`
  * 并把 `progress` 归零，让基类继续派发；没有就认为搜完了。
  *
@@ -20,7 +20,7 @@ import type { Logger } from "../widget/logger/Logger";
  * 遍历进度不再是 `progress`，而是子类自己的状态（如「已扫过的区间长度」），子类需要把它挂到
  * `ctx` 上（启动后原样并入 `execution.ctx`）——这正是 `ctx` 存在的原因。
  */
-export abstract class DynamicRequestQueue<T, R> extends RequestQueue<T, R> {
+export abstract class DynamicRequestQueue<R, C> extends WebRequestQueue<R, C> {
   /**
    * @param minInterval 单个请求派发前的最小等待（ms）
    * @param logger 进度输出目标
@@ -66,5 +66,5 @@ export abstract class DynamicRequestQueue<T, R> extends RequestQueue<T, R> {
    * @param _result 刚回收的结果（含 `index`/`success`/`value`），子类可用它决定跳过与否
    * @returns 下一个请求；返回 `null` 表示搜索结束
    */
-  abstract getNextRequest(_result: RequestResult<R>): AppRequest | null;
+  abstract getNextRequest(_result: RequestResult<R>): WebRequest | null;
 }

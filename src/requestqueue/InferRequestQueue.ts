@@ -31,8 +31,8 @@ interface InferItemListRequestQueueCtx {
  * （启动后原样并入 `execution.ctx`），备份会一并存下来，因此中断后能从断点继续扫。
  */
 export class InferItemListRequestQueue extends DynamicRequestQueue<
-  InferItemListRequestQueueCtx,
-  Item
+  Item,
+  InferItemListRequestQueueCtx
 > {
   /**
    * @param parent 组合根
@@ -77,7 +77,7 @@ export class InferItemListRequestQueue extends DynamicRequestQueue<
   /**
    * 扫描全部区间，捞出隐藏资料。
    *
-   * 与 {@link DetailedItemListRequestQueue} 同理：备份的衔接交给 {@link RequestQueue.executeWithBackup}，
+   * 与 {@link DetailedItemListRequestQueue} 同理：备份的衔接交给 {@link WebRequestQueue.executeWithBackup}，
    * 有备份则从断点续跑（`itemList` 与扫描游标都从备份里来）；否则把已知 ID 压成区间后
    * **只放一个请求进队列**，之后每一步都由 {@link getNextRequest} 现场生成。
    *
@@ -155,7 +155,7 @@ export class InferItemListRequestQueue extends DynamicRequestQueue<
    *               逐个请求太慢
    * @returns 下一个请求；返回 `null` 表示全部区间扫完
    */
-  getNextRequest(result?: RequestResult<Item>): AppRequest | null {
+  getNextRequest(result?: RequestResult<Item>): WebRequest | null {
     // 首次调用发生在 execute() 之前，此时 execution 尚未建立，只能读到 ctx；续跑时则用恢复好的 execution
     const execution = this.execution ?? { ctx: this.ctx };
     if (!execution) return null;

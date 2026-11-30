@@ -2348,34 +2348,33 @@ interface RecipeJsonFrameGuiBound {
 
 type JsonStorage<T extends TableAcceptable> = Record<string, T[]>;
 
-interface AppRequest {
+interface WebRequest {
   config: import("$").GmXmlhttpRequestOption<"text", unknown>;
 }
-type AppRequestList = AppRequest[];
 
 interface RequestResult<R> {
   /** 请求在 `queue` 中的下标（动态队列里只反映派发时的窗口下标，仅供参考） */
   index?: number;
   /** 请求是否成功拿到响应并解析出结果；失败项不会被回收进 `results` */
   success?: boolean;
-  /** {@link RequestQueue.onCallback} 的返回值；解析不出有效内容时为 `null` */
+  /** {@link WebRequestQueue.onCallback} 的返回值；解析不出有效内容时为 `null` */
   value: R | null;
 }
 
-interface RequestQueueExecution<C, R> {
+interface RequestQueueExecution<T, R, C> {
   /** 当前正在飞的请求索引集合 */
   runningIndex: Set<number>;
   /** 需要处理的所有请求 */
-  queue: AppRequestList;
+  queue: T[];
   /** 已经处理完成的请求结果 */
   results: RequestResult<R>[];
-  /** 进度 */
+  /** 派发游标：已处理过的格数（含空槽）；动态队列每轮派发前归零 */
   progress: number;
   /** 子类上下文：启动前由子类提供，随备份一起持久化 */
   ctx: C;
 }
 
-type RequestQueueBackup<C, R> = Omit<RequestQueueExecution<C, R>, "runningIndex"> & {
+type RequestQueueBackup<T, R, C> = Omit<RequestQueueExecution<T, R, C>, "runningIndex"> & {
   runningIndex: number[];
 };
 
