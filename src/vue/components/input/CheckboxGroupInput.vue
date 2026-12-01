@@ -7,6 +7,7 @@
         :value="item.value"
         :checked="checked.has(item.value)"
         :aria-label="item.text"
+        :disabled="disabled"
         @change="onToggle(item.value, ($event.target as HTMLInputElement).checked)"
       />
       <label :for="fullIDs[index]">

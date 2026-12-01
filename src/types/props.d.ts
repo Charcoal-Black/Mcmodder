@@ -71,6 +71,11 @@ export interface InputProps<T> {
    * 候选范围缩小时按该下标取文案会直接抛 `TypeError`，按钮文字也回不到初始状态。
    */
   value: T;
+  /**
+   * 禁用态：只负责原生控件的 `disabled` 属性与样式，**不会**阻止弹出框类的交互，
+   * 那部分由宿主通过 `InputListOption.isDisabled` 转告控制器。
+   */
+  disabled?: boolean;
   onSuccessfulChange?: InputSuccessfulChangeCallBack<T>;
 }
 
@@ -79,6 +84,14 @@ export interface PopoverBaseOption {
   anchorElement?: HTMLElement;
   /** 若在弹出框已打开时再次触发，则关闭弹出框 */
   closeWhenClickAgain?: boolean;
+  /**
+   * 交互元素的实时禁用态：返回真时控制器不再打开弹出框，宿主也应在控件被禁用时主动收起。
+   *
+   * 写成函数是为了跟随响应式状态——选项只登记一次，布尔快照会在控件重新启用后失效。
+   * 原生表单控件（`input` / `textarea` / `button` 等）的 `disabled` 由控制器另行检查，
+   * 这里只用于「禁用态不体现为原生属性」的元素。
+   */
+  isDisabled?: () => boolean;
   /**
    * 弹出框相对本元素的显隐变化通知：控制器在把本选项交给组件（打开）、
    * 切换到别的锚点或关闭弹出框时回调。

@@ -4,6 +4,7 @@
     :title="title"
     :value="value"
     :range="range"
+    :disabled="disabled"
     :on-successful-change="onSuccessfulChange"
     @input="onInput"
   />
@@ -11,6 +12,7 @@
     <div
       ref="bar"
       class="mcmodder-slider-bar"
+      :class="{ disabled }"
       @pointerdown="onBarPointerdown"
       @pointermove="onBarPointermove"
       @pointerup="onBarPointerup"
@@ -88,6 +90,7 @@ function getTapWidth() {
 }
 
 function onTapPointerdown(e: PointerEvent) {
+  if (props.disabled) return;
   dragging = true;
   dragOffset = e.clientX - getTapCenterPos() - getBarLeftPos();
   classTapFocus.value = true;
@@ -100,6 +103,7 @@ function onTapPointerdown(e: PointerEvent) {
 }
 
 function onBarPointerdown(e: PointerEvent) {
+  if (props.disabled) return;
   dragging = true;
   dragOffset = 0;
   classTapFocus.value = true;

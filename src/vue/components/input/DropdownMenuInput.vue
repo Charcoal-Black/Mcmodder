@@ -9,6 +9,7 @@
       :aria-label="title"
       :aria-haspopup="'listbox'"
       :aria-expanded="selected"
+      :disabled="disabled"
       :value="content"
     />
   </span>
@@ -33,7 +34,7 @@
  * 再由 `content`（`range[值]`）反向渲染出按钮上的文案。
  * 若让两者合一，候选列表就会把「按钮」当作文本框来改写，`readonly` 的按钮将无法承载补全过程。
  */
-import { computed, onMounted, ref, useTemplateRef, type ClassValue } from "vue";
+import { computed, onMounted, ref, useTemplateRef, watch, type ClassValue } from "vue";
 import { InputListPopoverController } from "../../../widget/popover/InputListPopoverController.ts";
 import { useInputBase } from "../../composables/useInputBase.ts";
 import type { InputProps } from "../../../types/props";
@@ -54,6 +55,8 @@ const valueInputRef = useTemplateRef("valueInput");
 
 /** 手动向候选列表派发事件的函数（`add` 的返回值），用于补发该元素收不到的事件 */
 let eventSender: ReturnType<typeof InputListPopoverController.instance.add>;
+/** 候选列表控制器（挂载时取到单例，供禁用时主动收起列表） */
+let controller: InputListPopoverController | undefined;
 /** 是否处于展开态（决定按钮的 `.expanded` 样式）：由候选列表的真实显隐驱动 */
 const selected = ref(false);
 
@@ -85,12 +88,15 @@ function getDOMValue() {
 
 onMounted(() => {
   // 登记交互元素（按钮），但把输入逻辑指向隐藏的 `valueInput`，定位锚点也用按钮
-  eventSender = InputListPopoverController.instance.add(inputRef.value!, {
+  controller = InputListPopoverController.instance;
+  eventSender = controller.add(inputRef.value!, {
     type: "inputList",
     inputListBindElement: valueInputRef.value!,
     anchorElement: inputRef.value!,
     ...(props.zIndex ? { zIndex: props.zIndex } : undefined),
     closeWhenClickAgain: true,
+    // 按钮被禁用时控制器不再打开列表（按钮的 disabled 属性是响应式的，这里只是把意图说清楚）
+    isDisabled: () => props.disabled ?? false,
     // 展开态只认候选列表的真实显隐：点按钮收起、点外部关闭时都会收到 false
     onVisibilityChange: (visible) => {
       selected.value = visible;
@@ -109,6 +115,16 @@ onMounted(() => {
     },
   });
 });
+
+// 控件被禁用时立刻收起已打开的列表：否则可以继续点击候选项，把值改到禁用控件上
+watch(
+  () => props.disabled,
+  (disabled) => {
+    if (disabled && inputRef.value) {
+      controller?.closeIfServing(inputRef.value);
+    }
+  },
+);
 
 /** 校验：采纳的候选必须是 `range` 中的键（正常流程下必然成立，此处兜底非法写入） */
 function validate(newValue: number) {

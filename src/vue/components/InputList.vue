@@ -163,6 +163,8 @@ const defaultSelectionProvider = ref(() => 0 as number);
 const delimiter = ref<string>();
 /** 输入为空时不弹列表 */
 const hideBeforeInput = ref(false);
+/** 交互元素的实时禁用态：控制器据此拒绝打开，改写内容前再查一次 */
+const isDisabled = shallowRef<() => boolean>();
 /** 候选来源（配置式 / 回调式），`setOption` 时据此决定下面两个回调怎么取 */
 const suggestionManager = ref<SuggestionCallbackManager | SuggestionConfigManager>();
 /** 实际生效的候选读取回调（已由 `pick` 从 `suggestionManager` 解析而来） */
@@ -197,6 +199,7 @@ function setOption(option: InputListProps) {
   applyOption({ ...option, anchorElement: option.anchorElement ?? option.inputNode });
   delimiter.value = option.delimiter;
   hideBeforeInput.value = option.hideBeforeInput ?? false;
+  isDisabled.value = option.isDisabled;
   suggestionManager.value = option.suggestionManager;
 
   onInitSuggestion.value = pick(
@@ -590,7 +593,8 @@ function getSectionIndex(
  * @param isContinuously 是否保持输入元素聚焦以便可继续输入（分段输入时传 true）。
  */
 function setSelectionValue(content: string, isContinuously = false) {
-  if (!inputRef.value) {
+  // 输入元素被禁用时不再改写它的内容：控制器会收起列表，这里兜底「列表尚未收起」的瞬间
+  if (!inputRef.value || inputRef.value.disabled || isDisabled.value?.()) {
     return;
   }
   let val = valueRef.value;

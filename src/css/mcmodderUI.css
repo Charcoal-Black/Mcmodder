@@ -1061,17 +1061,17 @@ body .edui-default .edui-editor-toolbarboxinner {
 .radio label {
   transition: color 0.3s ease;
 }
-.checkbox:hover label::before,
-.radio:hover label::before,
-.form-control:hover {
+input[type="checkbox"]:not(:disabled):hover + label::before,
+input[type="radio"]:not(:disabled):hover + label::before,
+.form-control:not(:disabled):not(.disabled):hover {
   outline: 0.125em solid var(--mcmodder-color-accent-transparent1) !important;
   border-color: var(--mcmodder-color-accent);
 }
-.checkbox:hover label,
-.radio:hover label {
+input[type="checkbox"]:not(:disabled):hover + label,
+input[type="radio"]:not(:disabled):hover + label {
   color: var(--mcmodder-color-accent-dark2);
 }
-.form-control:focus,
+.form-control:not(:disabled):not(.disabled):focus,
 .mcmodder-slider-tap.focus {
   border-color: var(--mcmodder-color-accent);
   box-shadow: 0 0 0 0.2em var(--mcmodder-color-accent-transparent2);

@@ -5,7 +5,7 @@
       class="mcmodder-bg-pool-imagelist"
       unit="张"
       item="图片"
-      :editable="true"
+      :editable="!disabled"
       :allow-link="true"
       :compress-import="true"
       :fill-color="slot === 'day' ? '#fff' : '#111'"
@@ -37,20 +37,25 @@
             class="form-control mcmodder-bg-pool-inputfilename"
             :value="currentImage.name"
           />
-          <a
-            v-if="!editingFilename"
-            class="mcmodder-bg-pool-editfilename"
-            title="修改尺寸"
-            @click="onModifyFilename"
-            ><i class="fa fa-pencil"
-          /></a>
-          <template v-else>
-            <a class="mcmodder-bg-pool-editfilename" title="确认修改" @click="rename"
-              ><i class="fa fa-check"
+          <template v-if="!disabled">
+            <a
+              v-if="!editingFilename"
+              class="mcmodder-bg-pool-editfilename"
+              title="修改尺寸"
+              @click="onModifyFilename"
+              ><i class="fa fa-pencil"
             /></a>
-            <a class="mcmodder-bg-pool-editfilename" title="放弃修改" @click="onDiscardFilenameEdit"
-              ><i class="fa fa-close"
-            /></a>
+            <template v-else>
+              <a class="mcmodder-bg-pool-editfilename" title="确认修改" @click="rename"
+                ><i class="fa fa-check"
+              /></a>
+              <a
+                class="mcmodder-bg-pool-editfilename"
+                title="放弃修改"
+                @click="onDiscardFilenameEdit"
+                ><i class="fa fa-close"
+              /></a>
+            </template>
           </template>
         </p>
         <p v-if="currentImage?.type === 'link'">
@@ -72,6 +77,7 @@
             min="1"
             max="10"
             class="form-control"
+            :disabled="disabled"
             :value="currentImage.weight ?? 1"
             @focus="onWeightFocus"
             @change="onWeightChange"
@@ -80,7 +86,7 @@
         </p>
       </template>
       <template #empty>
-        <button type="button" class="btn btn-success" @click="pickFilesForEmpty">
+        <button v-if="!disabled" type="button" class="btn btn-success" @click="pickFilesForEmpty">
           添加背景图片...
         </button>
       </template>

@@ -19,7 +19,7 @@
           :range="activeFileMap"
           :on-successful-change="onFileChange"
           class="btn-sm"
-          :class="{ 'jsonframe-tool-disabled': isLoading }"
+          :disabled="isLoading"
         />
         <template v-for="tool in tools" :key="tool.id">
           <label

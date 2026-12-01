@@ -12,6 +12,7 @@
       type="checkbox"
       :checked="value"
       :aria-label="title"
+      :disabled="disabled"
       @change="onChange"
     />
     <!-- 标签内容可能带 <code> 等排版标签 -->

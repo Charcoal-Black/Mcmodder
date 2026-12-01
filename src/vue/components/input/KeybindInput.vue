@@ -4,6 +4,7 @@
     class="form-control mcmodder-keybind-input"
     :aria-label="title"
     :value="content"
+    :disabled="disabled"
     @focus="onFocus"
     @keydown="onKeydown"
     @keyup="onKeyup"

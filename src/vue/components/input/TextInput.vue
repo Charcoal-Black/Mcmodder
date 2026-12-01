@@ -4,6 +4,7 @@
     class="form-control"
     :placeholder="title + '..'"
     :aria-label="title"
+    :disabled="disabled"
     @change="onChange"
   />
 </template>

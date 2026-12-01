@@ -189,13 +189,25 @@ export abstract class PopoverController<
         eventName,
         (e) => {
           const target = e.composedPath()[0] as HTMLElement;
-          if (this.optionMap.get(target) !== undefined) {
+          const option = this.optionMap.get(target);
+          // 禁用元素上的一切输入都不再转发：否则弹出框仍可能收到事件并改写内容
+          if (option !== undefined && !this.isDisabled(target, option)) {
             event(e);
           }
         },
         this.opt,
       );
     }
+  }
+
+  /**
+   * 交互元素是否处于禁用态。
+   *
+   * 原生表单控件的 `disabled`（含 `fieldset` 继承来的 `:disabled`）直接检查 DOM；
+   * 不体现为原生属性的禁用态则由选项的 {@link PopoverBaseOption.isDisabled} 给出。
+   */
+  private isDisabled(target: HTMLElement, option: TOption) {
+    return option.isDisabled?.() === true || target.matches(":disabled");
   }
 
   /**
@@ -392,6 +404,10 @@ export abstract class PopoverController<
       this.lazyOptionMap.delete(target);
       this.optionMap.set(target, option);
     }
+    // 禁用中的交互元素不允许打开弹出框（弹出框不在锚点内，原生 disabled 拦不住它）
+    if (this.isDisabled(target, option)) {
+      return false;
+    }
     if (eventName !== this.trigger) {
       return false;
     }
@@ -416,6 +432,21 @@ export abstract class PopoverController<
     this.activeTarget = null;
     this.app.close();
     this.notifyVisibility(target, false);
+  }
+
+  /**
+   * 若弹出框正在服务指定元素（或其内部元素），关闭它。
+   *
+   * 供宿主在**控件被禁用**、被移除等「弹出框不应再跟它走」的时候主动收起：
+   * 弹出框不在锚点内部，原生 `disabled` 拦不住它，控制器也感知不到响应式状态的变化。
+   */
+  closeIfServing(target: HTMLElement) {
+    if (
+      this.activeTarget !== null &&
+      (this.activeTarget === target || this.activeTarget.contains(target))
+    ) {
+      this.closeActive();
+    }
   }
 
   /**

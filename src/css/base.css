@@ -578,8 +578,18 @@ body .top-main .pulldown .top_content,
   color: var(--mcmodder-color-text);
 }
 .form-control:disabled,
+.form-control.disabled,
 .form-control[readonly] {
   background-color: var(--mcmodder-color-background-dark1);
+  color: var(--mcmodder-color-text-dark2);
+  cursor: not-allowed;
+}
+input[type="checkbox"]:disabled + label,
+input[type="radio"]:disabled + label,
+.mcmodder-dropdown-button:disabled,
+.mcmodder-slider-bar.disabled,
+.mcmodder-slider-bar.disabled .mcmodder-slider-tap {
+  cursor: not-allowed;
 }
 .form-control::placeholder,
 .center-content.lv-info .lv-title span,
@@ -2480,6 +2490,10 @@ div#editor-ueeditor {
   touch-action: none;
   min-width: 180px;
 }
+.mcmodder-slider-bar.disabled {
+  background-color: var(--mcmodder-color-background-dark2);
+  opacity: 0.65;
+}
 .mcmodder-slider-tap {
   height: 16px;
   width: 16px;
@@ -2497,6 +2511,9 @@ div#editor-ueeditor {
   transition:
     background-color 0.2s ease-in-out,
     border-color 0.2s ease-in-out;
+}
+.mcmodder-slider-bar.disabled .mcmodder-slider-tap {
+  background-color: var(--mcmodder-color-background-dark3);
 }
 .mcmodder-slider-tap:hover,
 .mcmodder-slider-tap.focus,
@@ -2644,10 +2661,6 @@ body .top-main .info .more-info .top_content a:hover,
 }
 .jsonframe-menucontent > * {
   margin-right: 0.5em;
-}
-.jsonframe-tool-disabled {
-  pointer-events: none;
-  opacity: 0.65;
 }
 .jsonframe-menucontent > label {
   display: inline-block !important;
@@ -2962,6 +2975,9 @@ html.dark .mcmodder-table-pointerover-tr > .mcmodder-table-pointerover-td {
   transform: translateY(-50%);
   transform-origin: center;
   pointer-events: none;
+}
+.mcmodder-dropdown-container:has(.mcmodder-dropdown-button:disabled)::after {
+  opacity: 0.65;
 }
 .mcmodder-collapsible-container.expanded .mcmodder-collapsible-header::after,
 .mcmodder-dropdown-container.expanded::after {
