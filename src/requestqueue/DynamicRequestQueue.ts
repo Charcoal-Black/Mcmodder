@@ -8,7 +8,7 @@ import type { Logger } from "../widget/logger/Logger";
  * 如果队列中每个任务的信息都由前一个任务动态决定，那么无脑用这个！
  *
  * # 它怎么复用基类的循环
- * 基类 `RequestQueue` 的语义是「`queue` 有多长就派发多少个，下标逐一推进」。动态队列把 `queue` 永远维持成
+ * 核心循环 `RequestQueue` 的语义是「`queue` 有多长就派发多少个，下标逐一推进」。动态队列把 `queue` 永远维持成
  * **长度 1 的滑动窗口**：每回收一个结果就问子类「下一个请求是什么」，有就写回 `queue[0]`
  * 并把 `progress` 归零，让基类继续派发；没有就认为搜完了。
  *
@@ -22,6 +22,8 @@ import type { Logger } from "../widget/logger/Logger";
  */
 export abstract class DynamicRequestQueue<R, C> extends WebRequestQueue<R, C> {
   /**
+   * @param parent 组合根
+   * @param id 队列标识，决定备份的存储键
    * @param minInterval 单个请求派发前的最小等待（ms）
    * @param logger 进度输出目标
    */

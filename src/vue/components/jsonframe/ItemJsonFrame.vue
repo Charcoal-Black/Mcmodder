@@ -885,7 +885,7 @@ async function performClassSearch(classID: number, typeID: number) {
   logger.value!.success(
     `成功加载全部 ${maxNumber.toLocaleString()} 中的 ${itemList.length.toLocaleString()} 个物品资料，并保存于 ${fileName}。`,
   );
-  await jsonFrame.value!.appRepository.write(fileName, itemList);
+  await jsonFrame.value!.writeWithLoading(fileName, itemList);
   await jsonFrame.value!.updateSelection();
 }
 

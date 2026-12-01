@@ -2348,10 +2348,12 @@ interface RecipeJsonFrameGuiBound {
 
 type JsonStorage<T extends TableAcceptable> = Record<string, T[]>;
 
+/** 队列里的一个 HTTP 请求：只带 `GM_xmlhttpRequest` 的配置，由 `WebRequestQueue` 负责派发 */
 interface WebRequest {
   config: import("$").GmXmlhttpRequestOption<"text", unknown>;
 }
 
+/** 单个任务的回收结果：静态队列按下标对齐写回，动态队列按成功顺序追加 */
 interface RequestResult<R> {
   /** 请求在 `queue` 中的下标（动态队列里只反映派发时的窗口下标，仅供参考） */
   index?: number;
@@ -2361,6 +2363,7 @@ interface RequestResult<R> {
   value: R | null;
 }
 
+/** 一次运行的执行现场：`WebRequestQueue` 会把它整体备份到 GM 存储，恢复时再拍平回来 */
 interface RequestQueueExecution<T, R, C> {
   /** 当前正在飞的请求索引集合 */
   runningIndex: Set<number>;
@@ -2370,10 +2373,11 @@ interface RequestQueueExecution<T, R, C> {
   results: RequestResult<R>[];
   /** 派发游标：已处理过的格数（含空槽）；动态队列每轮派发前归零 */
   progress: number;
-  /** 子类上下文：启动前由子类提供，随备份一起持久化 */
+  /** 子类上下文：启动前由子类提供（或 `runTasks` 传入），随备份一起持久化 */
   ctx: C;
 }
 
+/** 落盘形态的现场：`runningIndex` 是 `Set`，JSON 化时拍平成数组，恢复时再还原 */
 type RequestQueueBackup<T, R, C> = Omit<RequestQueueExecution<T, R, C>, "runningIndex"> & {
   runningIndex: number[];
 };

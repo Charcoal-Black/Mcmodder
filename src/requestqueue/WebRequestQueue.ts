@@ -31,18 +31,18 @@ import { RequestQueue } from "./RequestQueue";
  * # 静态队列 vs 动态队列
  * 本类的 `queue` 在运行前就已完全确定。需要「下一个请求由上一个请求的结果决定」的场景，
  * 请改用 {@link DynamicRequestQueue}——它会把这套循环整个反过来用。
+ *
+ * # 非网络任务
+ * 不涉及 HTTP 的本地异步任务不需要继承本类（也就没有备份 / 暂停 / 限速这几层），
+ * 直接实例化 {@link RequestQueue} 并调用它的 `runTasks` 即可。
  */
 export abstract class WebRequestQueue<R, C> extends RequestQueue<WebRequest, R, C> {
   /** 每派发多少个请求做一次现场备份（静态队列按 `progress` 计，动态队列按成功数计） */
   protected static readonly BACKUP_FREQUENCY = 50;
-  /** 待执行的请求表；子类在 `run()` 里填好后交给 {@link execute} */
-  queue: WebRequest[] = [];
   /** 是否处于暂停态（`run()` 中调用不会立即生效，只挡住后续派发） */
   isPaused = false;
   /** 备份的读写门面（落到 GM 存储的 `mcmodderBackup` 下） */
   readonly backupManager: BackupManager<RequestQueueBackup<WebRequest, R, C>>;
-  /** 子类在启动前提供的上下文数据（会并入 `execution.ctx`，也随备份一起持久化；启动时必须已赋值） */
-  ctx?: C;
 
   /**
    * @param parent 组合根
@@ -142,7 +142,7 @@ export abstract class WebRequestQueue<R, C> extends RequestQueue<WebRequest, R, 
    * 派发前的挂起点，语义上是「等到可以继续为止」。
    *
    * 早期版本在这里用递归实现过真正的暂停等待（注释里还留着），但那样会在暂停期间
-   * 疯狂起定时器；现在直接用 `create` 开头的 `while (this.isPaused)` 轮询来等，
+   * 疯狂起定时器；现在改在 {@link sendRequest} 里用 `while (this.isPaused)` 轮询等待，
    * 本方法只保留为一个「派发前钩子」的空实现。
    */
   protected pausing() {
@@ -161,8 +161,8 @@ export abstract class WebRequestQueue<R, C> extends RequestQueue<WebRequest, R, 
   private createWebRequestPromise(
     request: WebRequest,
     index: number,
-    interval: number,
-    baseInterval: number,
+    interval = this.minInterval,
+    baseInterval = this.minInterval,
   ) {
     // 结果对象是「就地改」的：它在 Promise 链外声明，好让 `.then` / `.catch` 都能往同一份里写
     const result: RequestResult<R> = {
@@ -208,10 +208,6 @@ export abstract class WebRequestQueue<R, C> extends RequestQueue<WebRequest, R, 
           console.error(err);
         }
         return result;
-      })
-      .finally(() => {
-        this.running!.delete(promise);
-        this.execution!.runningIndex!.delete(index);
       });
     return promise;
   }
@@ -252,11 +248,6 @@ export abstract class WebRequestQueue<R, C> extends RequestQueue<WebRequest, R, 
     });
   }
 
-  /** 结果数组的初始形态：按请求数开同长度的空槽（下标对齐）；动态队列会 override 成空数组 */
-  protected getResultInitializer(requestLength?: number) {
-    return new Array(requestLength);
-  }
-
   /**
    * 自动备份的计数基准：静态队列按派发游标 `progress` 计，动态队列 override 成已回收的成功结果数。
    * 每 {@link BACKUP_FREQUENCY} 个单位自动落盘一次。
@@ -291,20 +282,9 @@ export abstract class WebRequestQueue<R, C> extends RequestQueue<WebRequest, R, 
    * 空队列也是合法状态（动态队列可能一个请求都产不出来），此时现场照样建好，
    * 调用方仍能从 `execution.ctx` 里取回附加数据。
    */
-  protected initializeExecution() {
-    this.isIdle = false;
+  protected override initializeExecution() {
     this.lastAutoBackupMarker = 0;
-    if (this.ctx === undefined) {
-      throw new Error("`ctx` is undefined");
-    }
-    this.execution = {
-      ctx: this.ctx,
-      queue: this.queue,
-      results: this.getResultInitializer(this.queue.length),
-      runningIndex: new Set(),
-      progress: 0,
-    };
-    this.running = new Set();
+    super.initializeExecution();
   }
 
   /**

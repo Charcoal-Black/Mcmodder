@@ -64,7 +64,8 @@ export class DetailedItemListRequestQueue extends WebRequestQueue<Item, { itemLi
    *
    * 两条路径交给 {@link WebRequestQueue.executeWithBackup}：存在备份 → 从断点续跑（此时 `itemList`
    * 直接取自备份里的现场）；否则按 `itemList` 的长度**打洞**出一份等长的 `requestList`——
-   * 跳过的那几项留作空洞，基类会跳过它们并在对齐的结果数组里留空位（见 `RequestQueue.execute` 中的 `hasOwnProperty` 判断）。
+   * 跳过的那几项留作空洞，基类会跳过它们并在对齐的结果数组里留空位
+   * （见 `RequestQueue.execute` 里的 `request !== undefined` 判断）。
    *
    * @param itemList 待补全的资料列表；会**就地**被返回对象合并修改
    * @returns 补全后的 `itemList`

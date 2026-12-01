@@ -1040,6 +1040,7 @@ body:not(.view),
   position: relative;
   transition: height 1s ease 0s;
   min-height: 150px;
+  margin-bottom: 0;
 }
 .mcmodder-table-loading-overlay {
   width: 100%;
@@ -2639,9 +2640,14 @@ body .top-main .info .more-info .top_content a:hover,
   background-color: var(--mcmodder-color-background-transparent);
   backdrop-filter: blur(10px);
   overflow-x: auto;
+  padding: 4px 0;
 }
 .jsonframe-menucontent > * {
   margin-right: 0.5em;
+}
+.jsonframe-tool-disabled {
+  pointer-events: none;
+  opacity: 0.65;
 }
 .jsonframe-menucontent > label {
   display: inline-block !important;

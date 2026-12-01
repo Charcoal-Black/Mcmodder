@@ -58,7 +58,12 @@ export class GMStorageRepository<T extends object> implements AppRepository<T> {
     return this.configs.get(this.configName, filename)! as T[];
   }
 
-  /** 覆写指定文件的全部数据 */
+  /**
+   * 覆写指定文件的全部数据。
+   *
+   * GM Storage 是同步整存整取：序列化与落盘之间没有可汇报的中间态，因此不接受
+   * `AppRepository.write` 的 `onProgress`（调用方的加载遮罩只能转圈）。
+   */
   async write(filename: string, data: T[]) {
     this.configs.set(this.configName, filename, data);
   }

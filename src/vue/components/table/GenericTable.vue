@@ -158,6 +158,8 @@ const showTable = ref(true);
 const showLoadingOverlay = ref(true);
 /** 加载遮罩是否已进入淡出态（`completeLoading` 置 true，用于过渡动画） */
 const classLoadingOverlayFaded = ref(false);
+/** 加载态的持有计数：>0 时 `completeLoading` 不会真的收起遮罩（见 `holdLoading`） */
+let loadingHolds = 0;
 
 /** 组件根节点（`mcmodder-table-container`） */
 const root = useTemplateRef<HTMLDivElement>("root");
@@ -261,6 +263,61 @@ Object.entries(props.columnOptions).forEach(([key, value]) => {
 const columnOptions = columnOptionsConstructor as ColumnOptions<T>;
 
 /**
+ * 文档级 keydown → 撤销/重做/保存/全选/复制等快捷键分发，以及 Shift 按下进入连续多选模式。
+ * 用命名引用而非匿名函数，卸载时才能 `off` 掉，否则整个组件作用域（含全表数据）会被
+ * `document.body` 的事件链表一直持有。
+ */
+function onBodyKeydown(e: JQueryKeyEventObject) {
+  // 撤销 Ctrl+Z
+  if (Utils.isKeyMatch(McmodderEditableTable.undoKey, e) && !e.shiftKey) {
+    e.preventDefault();
+    undo();
+  }
+
+  // 重做 Ctrl+Y (Ctrl+Shift+Z)
+  else if (
+    Utils.isKeyMatch(McmodderEditableTable.redoKey, e) ||
+    Utils.isKeyMatch(McmodderEditableTable.redoKey2, e)
+  ) {
+    e.preventDefault();
+    redo();
+  }
+
+  // 保存 Ctrl+S
+  else if (Utils.isKeyMatch(McmodderEditableTable.saveKey, e)) {
+    e.preventDefault();
+    saveAll();
+  }
+
+  // 全选 Ctrl+A
+  else if (Utils.isKeyMatch(McmodderEditableTable.selectAllKey, e)) {
+    e.preventDefault();
+    selectAll(!e.shiftKey);
+  }
+
+  // 复制 Ctrl+C
+  else if (Utils.isKeyMatch(McmodderEditableTable.copyKey, e)) {
+    e.preventDefault();
+    copyRow(getSelection());
+  }
+
+  // 选中行
+  else if (e.key === "Shift") {
+    if (editable.value) {
+      isShiftKeyPressed.value = true;
+      if (hoveringIndex.value !== null) {
+        switchSelectState(hoveringIndex.value);
+      }
+    }
+  }
+}
+
+/** 文档级 keyup → Shift 抬起清除多选标记（同 `onBodyKeydown`，需在卸载时解绑） */
+function onBodyKeyup(e: JQueryKeyEventObject) {
+  if (e.key === "Shift") isShiftKeyPressed.value = false;
+}
+
+/**
  * 绑定全局事件（挂载时调用一次）：
  * - 文档 keydown → 撤销/重做/保存/全选/复制等快捷键分发，以及 Shift 按下进入连续多选模式；
  * - 文档 keyup → Shift 抬起清除多选标记；
@@ -270,54 +327,16 @@ const columnOptions = columnOptionsConstructor as ColumnOptions<T>;
 function bindEvents() {
   refreshAll();
 
-  $(document.body)
-    .keydown((e) => {
-      // 撤销 Ctrl+Z
-      if (Utils.isKeyMatch(McmodderEditableTable.undoKey, e) && !e.shiftKey) {
-        e.preventDefault();
-        undo();
-      }
+  $(document.body).on("keydown", onBodyKeydown).on("keyup", onBodyKeyup);
+}
 
-      // 重做 Ctrl+Y (Ctrl+Shift+Z)
-      else if (
-        Utils.isKeyMatch(McmodderEditableTable.redoKey, e) ||
-        Utils.isKeyMatch(McmodderEditableTable.redoKey2, e)
-      ) {
-        e.preventDefault();
-        redo();
-      }
-
-      // 保存 Ctrl+S
-      else if (Utils.isKeyMatch(McmodderEditableTable.saveKey, e)) {
-        e.preventDefault();
-        saveAll();
-      }
-
-      // 全选 Ctrl+A
-      else if (Utils.isKeyMatch(McmodderEditableTable.selectAllKey, e)) {
-        e.preventDefault();
-        selectAll(!e.shiftKey);
-      }
-
-      // 复制 Ctrl+C
-      else if (Utils.isKeyMatch(McmodderEditableTable.copyKey, e)) {
-        e.preventDefault();
-        copyRow(getSelection());
-      }
-
-      // 选中行
-      else if (e.key === "Shift") {
-        if (editable.value) {
-          isShiftKeyPressed.value = true;
-          if (hoveringIndex.value !== null) {
-            switchSelectState(hoveringIndex.value);
-          }
-        }
-      }
-    })
-    .keyup((e) => {
-      if (e.key === "Shift") isShiftKeyPressed.value = false;
-    });
+/**
+ * 清空编辑历史。数据被整体替换（`setAllData`/`empty`）后，历史命令里深拷贝的旧行
+ * （尤其是整份 Base64 图标）不应继续滞留，否则反复「删文件 → 读另一个大文件」会累积内存。
+ */
+function clearEditHistory() {
+  history.length = 0;
+  historyStage = 0;
 }
 
 /**
@@ -428,8 +447,13 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  // 必须解开 document.body 上的快捷键监听：jQuery 事件表会一直持有回调闭包
+  //（进而持有整个组件作用域与 `currentData` 中的全表数据）
+  $(document.body).off("keydown", onBodyKeydown).off("keyup", onBodyKeyup);
   resizeObserver?.disconnect();
   if (tooltipTimer !== undefined) clearTimeout(tooltipTimer);
+  clearEditHistory();
+  clipboard = [];
 });
 
 /** 取全表数据：把每行包装解包回 `content`，返回 `T[]`（父组件读取/导出用） */
@@ -560,11 +584,13 @@ function refreshAll() {
   });
 }
 
-/** 清空全表数据（并复位选中计数 / 未保存标记），随后刷新 */
+/** 清空全表数据（并复位选中计数 / 未保存标记 / 编辑历史），随后刷新 */
 function empty() {
   currentData.value = [];
   selectedRowCount.value = 0;
   unsaved.value = false;
+  // 旧数据被整体丢弃后，历史命令里深拷贝的旧行不应再让它们滞留
+  clearEditHistory();
   refreshAll();
 }
 
@@ -578,8 +604,27 @@ function showLoading() {
   loadingProgress.value!.setProgress(0);
 }
 
+/**
+ * 持有加载态（引用计数）：每个 `holdLoading` 必须配对一次 `releaseLoading`。
+ *
+ * 用于「一段耗时操作内部还会触发 `refreshAll` / `empty`」的场景 —— 这些内部动作会调用
+ * {@link completeLoading}，计数未归零时不会真的收起遮罩，避免外层操作还在进行、遮罩先消失。
+ */
+function holdLoading() {
+  loadingHolds++;
+  showLoading();
+}
+
+/** 释放一次加载态持有；计数归零时才真正结束加载 */
+function releaseLoading() {
+  if (loadingHolds > 0) loadingHolds--;
+  if (loadingHolds === 0) completeLoading();
+}
+
 /** 结束加载：进度条拉满、标记淡出，800ms 后（若期间未再次加载）隐藏遮罩 */
 function completeLoading() {
+  // 仍有人持有加载态（如保存过程包住了表格内部的刷新）时不要提前收起遮罩
+  if (loadingHolds > 0) return;
   if (!isLoading.value) return;
   loadingProgress.value!.setProgressToMax();
   isLoading.value = false;
@@ -845,6 +890,11 @@ function saveAll() {
   // this.rearrangeRows();
   refreshAll();
   unsaved.value = false;
+}
+
+/** 重新标记为「有未保存改动」：落盘失败后用它恢复标记，让用户可以重试 */
+function markUnsaved() {
+  unsaved.value = true;
 }
 
 /**
@@ -1151,6 +1201,8 @@ defineExpose({
   empty,
   showLoading,
   completeLoading,
+  holdLoading,
+  releaseLoading,
   show,
   hide,
   switchDisplayState,
@@ -1161,6 +1213,7 @@ defineExpose({
   getEditorRowData,
   getSelection,
   saveAll,
+  markUnsaved,
   loadingProgress,
   unsaved,
   root: root.value!,
