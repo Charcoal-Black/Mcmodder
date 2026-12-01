@@ -13,6 +13,7 @@
         }"
       >
         <DropdownMenuInput
+          ref="fileDropdown"
           title="打开文件"
           :value="activeFileIndex"
           :range="activeFileMap"
@@ -92,6 +93,8 @@ const configs = computed(() => props.parent.configRepository);
 
 const root = useTemplateRef("root");
 const table = useTemplateRef("table");
+/** 「打开文件」下拉菜单：程序化改值时须经它自己的 `setCurrentValue` 同步显示（见 `reset`） */
+const fileDropdown = useTemplateRef("fileDropdown");
 
 /** 是否正在执行耗时操作（读取 / 写入 / 删除）：期间显示表格自带的加载遮罩，并禁用本组件的全部操作按钮 */
 const isLoading = ref(false);
@@ -563,13 +566,21 @@ function fileDeleteInquire(fileName: string): Promise<SweetAlertCallbackState<nu
 async function tryDeleteJson(fileName: string) {
   if (!isAvailableFileName(fileName)) return false;
   const { value: isConfirm } = await fileDeleteInquire(fileName);
-  if (isConfirm) {
+  if (!isConfirm) return false;
+
+  try {
     await deleteJson(fileName);
-    emit("delete", fileName);
-    Utils.commonMsg(`成功删除 ${fileName} ~`);
-    updateSelection();
-    return true;
-  } else return false;
+  } catch (error) {
+    // 删除失败时文件仍留在库里，别再触发后面的「重置 / 通知删除」流程
+    Utils.commonMsg(`删除 ${fileName} 失败...`, false);
+    console.error("[Mcmodder] 删除 JSON 文件失败: ", error);
+    return false;
+  }
+
+  emit("delete", fileName);
+  Utils.commonMsg(`成功删除 ${fileName} ~`);
+  updateSelection();
+  return true;
 }
 
 async function deleteJson(fileName: string) {
@@ -593,8 +604,16 @@ async function writeWithLoading(fileName: string, data: T[]) {
   }
 }
 
+/**
+ * 回到「未选择文件」的初始状态。
+ *
+ * `DropdownMenuInput` 的显示值由它自己的内部状态驱动（`props.value` 只是初值），
+ * 所以程序化改值必须显式同步：否则删除文件后它的值仍停在被删的下标上，
+ * 一旦该下标从候选范围里消失，按钮取文案时就会读到 `undefined`。
+ */
 function reset() {
   activeFileIndex.value = 0;
+  fileDropdown.value?.setCurrentValue(0);
   table.value!.empty();
 }
 

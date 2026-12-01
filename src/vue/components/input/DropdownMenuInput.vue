@@ -60,6 +60,9 @@ const selected = ref(false);
 /** 按钮上显示的文案：按当前值从 `range` 里取（`range` 的值即展示用 HTML） */
 const content = computed(() => {
   const item = props.range[valueRef.value];
+  // 值已不在候选范围内（例如父组件刚删掉了对应条目、还没经 `setCurrentValue` 同步新值）：
+  // 先显示空文案，避免整个组件在渲染阶段抛错
+  if (item === undefined) return "";
   return typeof item === "string" ? item : item.text;
 });
 

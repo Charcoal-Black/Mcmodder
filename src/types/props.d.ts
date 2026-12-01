@@ -62,6 +62,14 @@ export interface GenericJsonFrameProps<T extends TableAcceptable>
 
 export interface InputProps<T> {
   title: string;
+  /**
+   * **初始值**，不是受控值：`useInputBase` 只在挂载时把它写进组件内部状态，之后不再跟随。
+   *
+   * 父组件**程序化**改值时，必须通过组件实例暴露的 `setCurrentValue` 推送
+   * （用法见 `TabEditInit` 的 `guiLockerToggle`、`AdvancedUEditor`），只改绑定的父状态是无效的：
+   * `JsonFrame.reset()` 曾只重置自己的 `activeFileIndex`，删除文件后下拉菜单仍停在被删的下标上，
+   * 候选范围缩小时按该下标取文案会直接抛 `TypeError`，按钮文字也回不到初始状态。
+   */
   value: T;
   onSuccessfulChange?: InputSuccessfulChangeCallBack<T>;
 }
