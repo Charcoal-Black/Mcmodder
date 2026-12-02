@@ -88,7 +88,6 @@
         <tr class="mcmodder-table-margin-bottom" :style="{ height: endSpacerSize + 'px' }" />
       </tbody>
     </table>
-    <ContextMenu ref="contextMenu" />
   </div>
 </template>
 
@@ -132,7 +131,7 @@ import {
 import { useWindowScroller } from "vue-virtual-scroller/composables/useWindowScroller";
 import { TableUtils } from "../../../table/Table.ts";
 import { Utils } from "../../../Utils.ts";
-import ContextMenu from "../ContextMenu.vue";
+import { ContextMenuPopoverController } from "../../../widget/popover/ContextMenuPopoverController.ts";
 import { McmodderEditableTable } from "../../../table/EditableTable.ts";
 import { Command } from "../../../table/command/Command.ts";
 import { EditCommand } from "../../../table/command/EditCommand.ts";
@@ -220,7 +219,22 @@ let resizeObserver: ResizeObserver | undefined;
 
 // === EDITABLE TABLE === //
 
-const contextMenu = useTemplateRef("contextMenu");
+/** 右键菜单条目（按注册顺序；右键时由控制器动态读取） */
+const contextMenuItems: ContextMenuItemOption[] = [];
+
+/**
+ * 注册一个右键菜单项（仅追加，不立即显示，显示与否由每次右键时的 `displayRule` 决定）。
+ *
+ * 供本组件与宿主（如 `ItemJsonFrame`）在初始化阶段追加条目。
+ *
+ * @param option 菜单项：`key` 标识、`text` 为 HTML 文案、`shortcut` 为可选快捷键，
+ *               `displayRule` 决定是否显示，`callback` 为点击回调（收到原右键事件）。
+ * @returns `{ addContextMenuItem }`，支持链式注册多个条目。
+ */
+function addContextMenuItem(option: ContextMenuItemOption) {
+  contextMenuItems.push(option);
+  return { addContextMenuItem };
+}
 
 /** 是否处于可编辑模式：由 `editConfigsInitializer` 是否有值决定（未传 `editConfigs` 时整表只读） */
 const editable = ref(false);
@@ -1115,62 +1129,75 @@ function isCopyboardEmpty() {
 
 /** 装配右键菜单：每个条目通过 `displayRule` 决定是否显示，回调统一走 `execute` 入历史栈 */
 function initContextMenu() {
-  contextMenu
-    .value!.addItem({
-      key: "newRow",
-      text: "新建行",
-      displayRule: (_e) => editable.value && !currentData.value.length,
-      callback: (_e) => execute(new InsertRowCommand(ctx, 0)),
-    })
-    .addItem({
+  addContextMenuItem({
+    key: "newRow",
+    text: "新建行",
+    displayRule: (_e) => !isLoading.value && editable.value && !currentData.value.length,
+    callback: (_e) => execute(new InsertRowCommand(ctx, 0)),
+  })
+    .addContextMenuItem({
       key: "insertRowUpper",
       text: "在此行上方插入行",
-      displayRule: (_e) => editable.value && isPointerOnAnyRow(),
+      displayRule: (_e) => !isLoading.value && editable.value && isPointerOnAnyRow(),
       callback: (e) => execute(new InsertRowCommand(ctx, getElementIndex(e?.target))),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "insertRowLower",
       text: "在此行下方插入行",
-      displayRule: (_e) => editable.value && isPointerOnAnyRow(),
+      displayRule: (_e) => !isLoading.value && editable.value && isPointerOnAnyRow(),
       callback: (e) => execute(new InsertRowCommand(ctx, getElementIndex(e?.target) + 1)),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "copyRow",
       text: "复制行",
-      displayRule: (_e) => editable.value && isPointerOnAnyRow(),
+      displayRule: (_e) => !isLoading.value && editable.value && isPointerOnAnyRow(),
       callback: (e) => copyRow([getElementIndex(e.target)]),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "copyMultipleRow",
       text: "复制所有选中行",
       shortcut: McmodderEditableTable.copyKey,
-      displayRule: (_e) => editable.value && hasSelection(),
+      displayRule: (_e) => !isLoading.value && editable.value && hasSelection(),
       callback: (_e) => copyRow(getSelection()),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "pasteRowUpper",
       text: "粘贴在其上方",
-      displayRule: (_e) => editable.value && isPointerOnAnyRow() && !isCopyboardEmpty(),
+      displayRule: (_e) =>
+        !isLoading.value && editable.value && isPointerOnAnyRow() && !isCopyboardEmpty(),
       callback: (e) => execute(new PasteCommand(ctx, getElementIndex(e?.target))),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "pasteRowLower",
       text: "粘贴在其下方",
-      displayRule: (_e) => editable.value && isPointerOnAnyRow() && !isCopyboardEmpty(),
+      displayRule: (_e) =>
+        !isLoading.value && editable.value && isPointerOnAnyRow() && !isCopyboardEmpty(),
       callback: (e) => execute(new PasteCommand(ctx, getElementIndex(e?.target) + 1)),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "deleteRow",
       text: "删除该行",
-      displayRule: (_e) => editable.value && isPointerOnAnyRow(),
+      displayRule: (_e) => !isLoading.value && editable.value && isPointerOnAnyRow(),
       callback: (e) => execute(new DeleteRowCommand(ctx, getElementIndex(e?.target))),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "deleteMultipleRow",
       text: "删除所有选中行",
-      displayRule: (_e) => editable.value && hasSelection(),
+      displayRule: (_e) => !isLoading.value && editable.value && hasSelection(),
       callback: (_e) => execute(new DeleteMultipleRowCommand(ctx, getSelection())),
     });
+
+  // 每次右键重新生成选项：条目可能被宿主追加，位置也取决于本次事件
+  ContextMenuPopoverController.instance.addDynamic(root.value!, (_element, event) => {
+    const pointerEvent = event as PointerEvent;
+    return {
+      type: "contextMenu",
+      options: contextMenuItems,
+      x: pointerEvent.clientX,
+      y: pointerEvent.clientY,
+      event: pointerEvent,
+    };
+  });
 }
 
 /** 组件事件：`edit` 单元格改动、`refresh` 刷新（均无参数，仅供父组件感知时机） */
@@ -1214,11 +1241,12 @@ defineExpose({
   getSelection,
   saveAll,
   markUnsaved,
+  isLoading,
   loadingProgress,
   unsaved,
   root: root.value!,
   ctx,
-  contextMenu,
+  addContextMenuItem,
   selectedRowCount,
 });
 </script>

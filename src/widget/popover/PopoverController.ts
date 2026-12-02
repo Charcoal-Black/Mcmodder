@@ -12,8 +12,9 @@ import type { PopoverElementAccessor, PopoverExpose } from "../../types/props";
  *    或把事件转交给组件的 `inputEvents` 处理函数。
  *
  * 每种弹出框组件各有一个控制器（`InputListPopoverController` / `AttitudePickerPopoverController` /
- * `StickerViewerPopoverController`），它们共享本基类提供的上述机制，彼此只在三处不同：
- * **组件类型**、**触发方式**（点击 / 悬停）、**如何把选项交给组件**（`applyOption`）。
+ * `StickerViewerPopoverController` / `ContextMenuPopoverController` 等），它们共享本基类提供的
+ * 上述机制，彼此只在三处不同：**组件类型**、**触发方式**（点击 / 悬停 / 右键）、
+ * **如何把选项交给组件**（`applyOption`）。
  *
  * # 交互元素 ≠ 输入元素
  * `add` 的第一个参数是**交互元素**（被登记、被监听的那个节点）。绝大多数场景它同时也是输入元素；
@@ -28,7 +29,10 @@ import type { PopoverElementAccessor, PopoverExpose } from "../../types/props";
  */
 
 /** 触发弹出框的方式 */
-export type PopoverTrigger = "click" | "pointerover";
+export type PopoverTrigger = "click" | "pointerover" | "contextmenu";
+
+/** 懒选项回调：触发时才计算选项（第二个参数是本次触发的事件） */
+type PopoverOptionResolver<TOption> = (element: HTMLElement, event: Event) => Awaitable<TOption>;
 
 /** 弹出框控制器的构造参数 */
 export interface PopoverControllerConfig<
@@ -103,13 +107,15 @@ export abstract class PopoverController<
   /** 已登记的「交互元素 → 选项」映射（用 WeakMap，元素被移除后自动失效） */
   private readonly optionMap = new WeakMap<HTMLElement, TOption>();
   /**
-   * 已登记的「交互元素 → 选项」懒映射，交互元素触发事件时才异步加载，
+   * 已登记的「交互元素 → 选项」懒映射，交互元素首次触发时才异步加载，
    * 加载完成后从此中移出，并将结果存回 {@link optionMap}
    */
-  private readonly lazyOptionMap = new WeakMap<
-    HTMLElement,
-    (element: HTMLElement) => Awaitable<TOption>
-  >();
+  private readonly lazyOptionMap = new WeakMap<HTMLElement, PopoverOptionResolver<TOption>>();
+  /**
+   * 「每次触发都重新计算」的选项映射（右键菜单用）：与 {@link lazyOptionMap} 不同，
+   * 解析结果只写回 {@link optionMap} 供显隐通知使用，下一次触发仍会重新调用。
+   */
+  private readonly dynamicOptionMap = new WeakMap<HTMLElement, PopoverOptionResolver<TOption>>();
   /**
    * 正在异步计算懒映射的交互元素，此过程中该交互元素无法重复触发事件，计算完成后将交互元素移出
    */
@@ -144,7 +150,7 @@ export abstract class PopoverController<
         const closest = this.getClosestWithOption(e);
         if (closest !== undefined) {
           const { target, option } = closest;
-          const success = await this.serve("click", target, option);
+          const success = await this.serve("click", target, option, e);
           if (success) {
             return;
           }
@@ -156,6 +162,34 @@ export abstract class PopoverController<
       },
       this.opt,
     );
+
+    // 右键型弹出框（目前只有右键菜单）额外监听 contextmenu：命中已登记元素才拦截浏览器菜单
+    if (this.trigger === "contextmenu") {
+      window.addEventListener(
+        "contextmenu",
+        async (e) => {
+          const closest = this.getClosestWithOption(e);
+          if (closest === undefined) {
+            // 在弹出框内部右键时只拦住浏览器菜单，不关闭弹出框
+            if (this.inPopover(e)) {
+              e.preventDefault();
+            } else {
+              this.closeActive();
+            }
+            return;
+          }
+
+          // 必须在 await 之前同步阻止默认菜单
+          e.preventDefault();
+          const { target, option } = closest;
+          const success = await this.serve("contextmenu", target, option, e);
+          if (!success && !this.inPopover(e)) {
+            this.closeActive();
+          }
+        },
+        this.opt,
+      );
+    }
 
     // 页面滚动时重新量锚点位置（列表是 fixed 定位，需跟随输入框）
     window.addEventListener(
@@ -235,7 +269,7 @@ export abstract class PopoverController<
           return;
         }
 
-        const success = await this.serve("pointerover", target, option);
+        const success = await this.serve("pointerover", target, option, e);
         if (success && this.timeout !== null) {
           window.clearTimeout(this.timeout);
           this.timeout = null;
@@ -286,9 +320,13 @@ export abstract class PopoverController<
     );
   }
 
-  /** 已登记的「交互元素 → 选项」查询（懒映射里的选项也算） */
+  /** 已登记的「交互元素 → 选项」查询（动态/懒映射里的选项也算） */
   private hasOption(target: HTMLElement) {
-    return this.optionMap.get(target) ?? this.lazyOptionMap.get(target);
+    return (
+      this.dynamicOptionMap.get(target) ??
+      this.optionMap.get(target) ??
+      this.lazyOptionMap.get(target)
+    );
   }
 
   /** 沿事件路径由内向外找出第一个已登记的交互元素 */
@@ -395,20 +433,30 @@ export abstract class PopoverController<
   private async serve(
     eventName: string,
     target: HTMLElement,
-    option: TOption | ((element: HTMLElement) => Awaitable<TOption>),
+    option: TOption | PopoverOptionResolver<TOption>,
+    event: Event,
   ) {
+    // 非本控制器触发方式的事件只用于「是否关闭」判断，不解析选项
+    if (eventName !== this.trigger) {
+      return false;
+    }
+
     if (option instanceof Function) {
+      const dynamic = this.dynamicOptionMap.has(target);
       this.pendingOptionSet.add(target);
-      option = await option(target);
-      this.pendingOptionSet.delete(target);
-      this.lazyOptionMap.delete(target);
+      try {
+        option = await option(target, event);
+      } finally {
+        this.pendingOptionSet.delete(target);
+      }
+      // 动态选项每次触发都要重新计算，只把结果写回供显隐通知使用
+      if (!dynamic) {
+        this.lazyOptionMap.delete(target);
+      }
       this.optionMap.set(target, option);
     }
     // 禁用中的交互元素不允许打开弹出框（弹出框不在锚点内，原生 disabled 拦不住它）
     if (this.isDisabled(target, option)) {
-      return false;
-    }
-    if (eventName !== this.trigger) {
       return false;
     }
     if (option.closeWhenClickAgain && this.activeTarget === target) {
@@ -419,7 +467,7 @@ export abstract class PopoverController<
       this.notifyVisibility(this.activeTarget, false);
     }
     this.activeTarget = target;
-    this.applyOption(option, target);
+    this.applyOption(option, target, event);
     this.notifyVisibility(target, true);
     return true;
   }
@@ -463,8 +511,9 @@ export abstract class PopoverController<
    *
    * @param option 已解析出的选项。
    * @param target 当前服务的交互元素。
+   * @param event 本次触发弹出框的原始事件。
    */
-  protected abstract applyOption(option: TOption, target: HTMLElement): void;
+  protected abstract applyOption(option: TOption, target: HTMLElement, event: Event): void;
 
   /**
    * 给一个元素登记弹出框选项。
@@ -473,18 +522,46 @@ export abstract class PopoverController<
    * @param option 行为选项；各类型的专属选项见各自的 `*Option` 接口
    *               （如 `inputListBindElement` 另行指定**输入元素**，缺省即 `e` 本身）。
    * @returns 一个手动派发事件的函数——用于「交互元素收不到该事件」时主动触发（如点击按钮时补发 `input`）。
-   * @throws 同一元素重复登记时抛错（同一元素不允许登记到多个控制器）。
+   * @throws 同一元素登记到**其它**控制器时抛错（同一元素不允许登记到多个控制器）。
    */
   add(
     e: HTMLElement,
-    option: TOption | ((element: HTMLElement) => Awaitable<TOption>),
+    option: TOption | PopoverOptionResolver<TOption>,
+  ): PopoverEventSender<TEvents> {
+    return this.register(e, option, false);
+  }
+
+  /**
+   * 登记一个「每次触发都重新计算选项」的交互元素。
+   *
+   * 适用于选项依赖本次事件、无法一次算好的场景——右键菜单就是典型：菜单条目、打开位置
+   * 都来自这一次 `contextmenu` 事件。与 {@link add} 传入函数不同，这里的结果不会被缓存。
+   *
+   * @param e 交互元素（被监听 `contextmenu` 的宿主容器）。
+   * @param option 每次触发时调用的解析函数，第二个参数为本次事件。
+   */
+  addDynamic(e: HTMLElement, option: PopoverOptionResolver<TOption>): PopoverEventSender<TEvents> {
+    return this.register(e, option, true);
+  }
+
+  /** {@link add} / {@link addDynamic} 的公共登记逻辑 */
+  private register(
+    e: HTMLElement,
+    option: TOption | PopoverOptionResolver<TOption>,
+    dynamic: boolean,
   ): PopoverEventSender<TEvents> {
     const registered = PopoverController.registeredTypes.get(e);
-    if (registered !== undefined) {
+    if (registered !== undefined && registered !== this.type) {
       throw new Error(`元素已绑定弹出框事件（${registered}）。`);
     }
     PopoverController.registeredTypes.set(e, this.type);
-    if (option instanceof Function) {
+    // 同一控制器重复登记（如模板面板反复初始化）时以新选项为准
+    this.optionMap.delete(e);
+    this.lazyOptionMap.delete(e);
+    this.dynamicOptionMap.delete(e);
+    if (dynamic) {
+      this.dynamicOptionMap.set(e, option as PopoverOptionResolver<TOption>);
+    } else if (option instanceof Function) {
       this.lazyOptionMap.set(e, option);
     } else {
       this.optionMap.set(e, option);

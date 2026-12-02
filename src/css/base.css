@@ -696,6 +696,7 @@ body .top-main .pulldown .top_content {
 }
 .item-shortcut-left {
   opacity: 0.5;
+  padding-left: 1em;
   margin-left: auto;
 }
 .mcmodder-task-tip {
@@ -2584,32 +2585,16 @@ body .top-main .info .more-info .top_content a:hover,
   border: 1px solid var(--mcmodder-color-accent-dark1);
   vertical-align: top;
 }
+/* 背景、阴影、圆角与淡入淡出都由外层 Popover 提供，这里只保留菜单自身的字号 */
 .mcmodder-contextmenu {
-  position: absolute;
-  top: 0;
-  z-index: 1;
-  padding: 0.2em;
-  background-color: var(--mcmodder-color-background);
-  border-radius: calc(var(--mcmodder-width-radius) * 0.5);
   font-size: 14px;
-  box-shadow: 0px 2px 5px var(--mcmodder-color-box-shadow);
-  opacity: 1;
-  transition:
-    opacity 0.2s ease-out 0s,
-    transform 0.2s cubic-bezier(0.18, 0.89, 0.32, 1.28) 0s;
-}
-.mcmodder-contextmenu.expand-right {
-  transform: translateX(-1em);
-}
-.mcmodder-contextmenu.expand-left {
-  transform: translateX(1em);
-}
-.mcmodder-contextmenu.faded {
-  opacity: 0;
-  transform: translateX(0em);
 }
 .mcmodder-contextmenu-inner {
   position: relative;
+}
+/* 右键菜单的箭头会伸到面板外侧，不能被 Popover 的横向裁剪切掉 */
+.mcmodder-popover:has(.mcmodder-contextmenu) .mcmodder-popover-inner {
+  overflow: visible;
 }
 .mcmodder-contextmenu-inner .arrow::before {
   content: "";
@@ -2618,13 +2603,14 @@ body .top-main .info .more-info .top_content a:hover,
   width: 0;
   height: 0;
 }
-.mcmodder-contextmenu.expand-right .arrow::before {
-  left: calc(-2 * var(--mcmodder-width-padding-3));
+/* Popover 在锚点右侧展开时，箭头在菜单左侧；翻到左侧时箭头在右侧 */
+.mcmodder-popover.expand-right .mcmodder-contextmenu .arrow::before {
+  left: calc(-1.8 * var(--mcmodder-width-padding-3));
   top: 0.25em;
   border-right-color: var(--mcmodder-color-background);
 }
-.mcmodder-contextmenu.expand-left .arrow::before {
-  right: calc(-2 * var(--mcmodder-width-padding-3));
+.mcmodder-popover.expand-left .mcmodder-contextmenu .arrow::before {
+  right: calc(-1.8 * var(--mcmodder-width-padding-3));
   top: 0.25em;
   border-left-color: var(--mcmodder-color-background);
 }

@@ -1,77 +1,77 @@
 <template>
-  <div
-    v-show="!classHidden"
-    ref="root"
-    class="mcmodder-contextmenu"
-    :class="{
-      'expand-right': classExpandRight,
-      'expand-left': classExpandLeft,
-      faded: classFaded,
-    }"
-    :style="{
-      left: cssX + 'px',
-      top: cssY + 'px',
-    }"
-    tabindex="-1"
-    @keydown="onKeydown"
-    @keyup="onMenuKeyup"
-  >
-    <div class="mcmodder-contextmenu-inner">
-      <div class="arrow" />
-      <ul ref="listRef" class="mcmodder-menu-list">
-        <li v-if="activeIndexLength === 0" class="empty">当前无可用选项...</li>
-        <template v-for="(item, i) in visibleItems" :key="item.key">
-          <li
-            class="mcmodder-menu-option"
-            :class="{ selected: selected === i }"
-            :data-index="i"
-            @pointermove="onMenuPointermove(i)"
-            @click="onItemClick(i)"
-          >
-            <a>
-              <span v-if="item.classList" :class="item.classList">{{ item.text }}</span>
-              <template v-else>{{ item.text }}</template>
-            </a>
-            <span v-if="item.shortcut" class="item-shortcut-left">
-              <KeyDisplay :key-data="item.shortcut" />
-            </span>
-          </li>
-        </template>
-      </ul>
+  <Popover ref="popoverRef" v-bind="popoverProps">
+    <div
+      ref="root"
+      class="mcmodder-contextmenu"
+      tabindex="-1"
+      @keydown="onKeydown"
+      @keyup="onMenuKeyup"
+    >
+      <div class="mcmodder-contextmenu-inner">
+        <div class="arrow" />
+        <ul ref="listRef" class="mcmodder-menu-list">
+          <li v-if="activeIndexLength === 0" class="empty">当前无可用选项...</li>
+          <template v-for="(item, i) in visibleItems" :key="item.key">
+            <li
+              class="mcmodder-menu-option"
+              :class="{ selected: selected === i }"
+              :data-index="i"
+              @pointermove="onMenuPointermove(i)"
+              @click="onItemClick(i)"
+            >
+              <a>
+                <span v-if="item.classList" :class="item.classList">{{ item.text }}</span>
+                <template v-else>{{ item.text }}</template>
+              </a>
+              <span v-if="item.shortcut" class="item-shortcut-left">
+                <KeyDisplay :key-data="item.shortcut" />
+              </span>
+            </li>
+          </template>
+        </ul>
+      </div>
     </div>
-  </div>
+  </Popover>
 </template>
 <script setup lang="ts">
 /**
  * 通用右键菜单组件。
  *
- * # 与宿主 DOM 的关系
- * 组件**不监听自身**，而是在挂载时向上找两层父元素（`root.parentElement.parentElement`）
- * 作为「宿主容器」，把 `contextmenu` / `click` 事件绑到容器上。这样菜单的定位、显示条件、
- * 条目回调都能拿到宿主上下文（如表格的行、模板列表的条目）。
- * 组件以 `<div>` 挂进容器（如 `GenericTable` 的表格容器、`TemplateFrame` 的 `.group`）。
+ * # 由控制器驱动
+ * 组件本体不监听任何宿主元素，由 `ContextMenuPopoverController` 统一挂载到 `document.body` 下。
+ * 宿主通过 `addDynamic(container, (element, event) => option)` 登记右键容器，控制器在每次
+ * `contextmenu` 时重新计算选项并调用 {@link setOption}；菜单的打开位置、条目列表、原始事件
+ * 都来自这一次选项。
+ *
+ * # 定位与显隐复用 `Popover`
+ * 右键位置被包装成一个零尺寸 `DOMRect` 作为锚点，交给 `<Popover>` 计算：
+ * `direction="right"` 优先在光标右侧展开，右侧放不下时自动翻到左侧；
+ * `align="start"` 让菜单上边缘对齐光标。视口越界、翻转与淡入淡出
+ * 全部由 `Popover` 处理，本组件不维护坐标、`v-show` 和动画状态。
  *
  * # 菜单项的两层索引
- * 宿主通过 `addItem` 注册**全部**条目（`items`）；每次打开时用每条的 `displayRule` 过滤出
- * 当前可用条目：`visibleItems` 是过滤后的列表，`activeIndexList` 记录它们在 `items` 中的原下标。
+ * 选项里给出**全部**条目（`option.options`）；每次打开时用每条的 `displayRule` 过滤出当前可用条目：
+ * `visibleItems` 是过滤后的列表，`activeIndexList` 记录它们在 `items` 中的原下标。
  * 模板里遍历的是 `visibleItems`（下标 i），而 `selected` 与 `onItemClick(i)` 用的也是
  * 「过滤后下标」，最终经 `activeIndexList[i]` 映射回 `items` 取到真正的条目。
  *
  * # 回调拿到的事件
  * `callback` 收到的是**打开菜单的那次右键事件**（`contextmenuEvent`），不是点击菜单项的这次
- * click——因为菜单是浮在页面上的，宿主需要靠原右键事件的 `currentTarget` 判断「用户当时右键的是谁」。
+ * click——因为菜单是浮在页面上的，宿主需要靠原右键事件的 `target` 判断「用户当时右键的是谁」。
+ * 事件在回调执行时已经派发结束，`currentTarget` 会被浏览器置空，不要依赖它。
  */
-import { onMounted, ref, useTemplateRef } from "vue";
+import { nextTick, ref, useTemplateRef } from "vue";
 import { Utils } from "../../Utils";
 import KeyDisplay from "./KeyDisplay";
 import { useMenuList } from "../composables/useMenuList";
+import { usePopoverHost } from "../composables/usePopoverHost";
+import Popover from "./Popover.vue";
+import type { PopoverExpose } from "../../types/props";
 
 /** 打开菜单的那次右键事件，回调时透传给 `callback`，供宿主定位被右键的对象 */
 let contextmenuEvent: PointerEvent | undefined;
-/** 菜单是否处于打开状态（`show`/`hide` 维护；打开时拦截重复的右键事件） */
-let activeState = false;
-/** 宿主容器元素（菜单本体之外、真正挂载着菜单的那个 DOM 节点） */
-let container: HTMLElement | null = null;
+/** 本次打开时的选项（收起时要把显隐回传给宿主，控制器只负责它自己发起的关闭） */
+let currentOption: ContextMenuOption | undefined;
 /** 当前可用条目在 `items` 中的原下标（过滤后下标 → 原始下标的映射） */
 const activeIndexList: number[] = [];
 
@@ -79,10 +79,33 @@ const activeIndexList: number[] = [];
 const root = useTemplateRef("root");
 /** 当前可用条目数（`visibleItems.length`，供快捷键遍历与「无可用选项」提示判断） */
 const activeIndexLength = ref(0);
-/** 宿主注册的全部菜单项（按注册顺序） */
+/** 本次打开时的全部菜单项（按宿主给出的顺序） */
 const items = ref<ContextMenuItems>([]);
 /** 本次打开时过滤出的可用菜单项（模板实际渲染的就是它） */
 const visibleItems = ref<ContextMenuItems>([]);
+/** 本组件不向控制器转发任何输入事件 */
+const inputEvents: Record<string, never> = {};
+
+/**
+ * 弹出框宿主的接线：显隐、锚点定位、视口翻转与淡入淡出都交给 `<Popover>`。
+ * 右键菜单在光标右侧展开、上边缘对齐光标，对应 `direction="right"` + `align="start"`。
+ */
+const {
+  popoverRef,
+  visible,
+  popoverProps,
+  applyOption,
+  updatePos,
+  close,
+  getPopoverElement,
+  getAnchorElement,
+} = usePopoverHost({
+  direction: "right",
+  align: "start",
+  zIndex: 1001,
+  offset: 8,
+  oppositeOffset: -12,
+});
 
 const { selected, onMenuPointermove, onMenuKeydown, onMenuKeyup } = useMenuList({
   items: visibleItems,
@@ -90,84 +113,17 @@ const { selected, onMenuPointermove, onMenuKeydown, onMenuKeyup } = useMenuList(
   onOptionClick: () => onItemClick(selected.value),
 });
 
-/** 箭头靠左（菜单默认在右侧展开） */
-const classExpandRight = ref(false);
-/** 箭头靠右（右侧空间不足时菜单翻到光标左边） */
-const classExpandLeft = ref(false);
-/** 淡出中（`hide` 置 true；`show` 的 setTimeout 里复位为 false 完成入场动画） */
-const classFaded = ref(false);
-/** 完全隐藏（`v-show` 开关；淡出结束后才置 true，避免出现动画中断） */
-const classHidden = ref(true);
-
-/** 菜单相对宿主容器的水平位置（`style.left`） */
-const cssX = ref(0);
-/** 菜单相对宿主容器的垂直位置（`style.top`） */
-const cssY = ref(0);
-
-/**
- * 挂载时向上找到宿主容器（两层父元素）并绑定事件：
- * - 右键 → 打开菜单（并阻止浏览器默认菜单）；
- * - 在容器内任意点击 → 关闭菜单。
- */
-onMounted(() => {
-  const owner = root.value?.parentElement?.parentElement;
-  if (!owner) return;
-  container = owner;
-  $(owner)
-    .contextmenu((e) => onContextmenu(e.originalEvent as PointerEvent))
-    .click((e) => onClick(e.originalEvent as PointerEvent));
-});
-
-/**
- * 把菜单移动到相对宿主容器的指定坐标（同时更新模板的 `left` / `top`）。
- *
- * @param x 相对宿主容器左边缘的水平偏移。
- * @param y 相对宿主容器上边缘的垂直偏移。
- */
-function moveTo(x: number, y: number) {
-  cssX.value = x;
-  cssY.value = y;
-}
-
-/**
- * 打开菜单。坐标以**宿主容器**为基准传入（调用方已减去容器绝对位置）。
- *
- * 先按 em 单位把菜单挪到光标右下方（做入场动画），再在下一帧测量真实宽度：
- * 若右侧放不下则翻转到光标左侧（`expand-left`），否则保持右侧（`expand-right`）。
- * 定位完成后把焦点移入菜单根节点（`tabindex="-1"`），使键盘上下键/快捷键可用。
- *
- * @param x 相对宿主容器的水平位置（通常是光标 pageX）。
- * @param y 相对宿主容器的垂直位置（通常是光标 pageY）。
- */
-function show(x: number, y: number) {
-  activeState = true;
-  classExpandLeft.value = false;
-  classExpandRight.value = false;
-  classHidden.value = false;
+/** 切换为打开状态；已经打开时只重新测一次尺寸（条目与位置可能变了） */
+function openMenu() {
   selected.value = -1;
-  const em = Number(getComputedStyle(root.value!).fontSize.slice(0, -2));
-  let nx = x + (2.2 - 0.2) * em;
-  let ny = y + (-0.75 - 0.2) * em;
-  moveTo(nx, ny);
-  setTimeout(() => {
-    if (x && y) {
-      const menuRect = root.value!.getBoundingClientRect();
-      const containerRect = container!.getBoundingClientRect();
-      if (menuRect.right <= containerRect.right) {
-        // 箭头靠左
-        classExpandRight.value = true;
-      } else {
-        // 箭头靠右
-        classExpandLeft.value = true;
-        nx = x + (-1.7 - 0.2) * em - menuRect.width;
-        ny = y + (-0.75 - 0.2) * em;
-      }
-
-      moveTo(nx, ny);
-      root.value!.focus();
-    }
-    classFaded.value = false;
-  }, 0);
+  if (visible.value) {
+    popoverRef.value?.onPopoverHeightChange();
+  } else {
+    visible.value = true;
+  }
+  nextTick(() => {
+    if (visible.value) root.value?.focus();
+  });
 }
 
 /**
@@ -190,49 +146,35 @@ function updateMenu(e: PointerEvent) {
 }
 
 /**
- * 右键事件：阻止浏览器默认菜单，保存事件并按 `displayRule` 刷新可用项后打开菜单。
- * 菜单已打开时忽略（避免重复打开导致的定位跳动）。
+ * 由 `ContextMenuPopoverController` 调用：用选项里的条目、位置与原始事件打开菜单。
+ *
+ * @param option 本次右键的选项；`event` 会透传给条目的 `displayRule` 与 `callback`。
  */
-function onContextmenu(e: PointerEvent) {
-  e.preventDefault();
-  const absolutePos = Utils.getAbsolutePos(container!);
-  if (!activeState) {
-    contextmenuEvent = e;
-    updateMenu(e);
-    show(e.pageX - absolutePos.x, e.pageY - absolutePos.y);
+function setOption(option: ContextMenuOption) {
+  currentOption = option;
+  items.value = option.options;
+  contextmenuEvent = option.event;
+  updateMenu(option.event);
+  applyOption(option);
+  if (!option.anchorElement) {
+    popoverProps.anchorElement = new DOMRect(option.x, option.y, 0, 0);
   }
-}
-
-/** 容器内任意点击：菜单已打开则关闭 */
-function onClick(_e: PointerEvent) {
-  if (activeState) {
-    hide();
-  }
-}
-
-/** 关闭菜单：先进入淡出态，200ms 后若期间未被重新打开再真正隐藏（保证动画不被中断） */
-function hide() {
-  activeState = false;
-  classFaded.value = true;
-  setTimeout(() => {
-    if (!activeState) classHidden.value = true;
-  }, 200);
+  openMenu();
 }
 
 /**
- * 注册一个菜单项（仅追加，不立即显示，显示与否由每次打开时的 `displayRule` 决定）。
+ * 收起菜单。
  *
- * @param option 菜单项：`key` 标识、`text` 为 HTML 文案、`shortcut` 为可选快捷键，
- *               `displayRule` 决定是否显示，`callback` 为点击回调（收到原右键事件）。
- * @returns `{ addItem }`，支持链式注册多个条目。
+ * 除了让 `<Popover>` 隐藏，还要把显隐回传给宿主——控制器只在**它自己**发起关闭
+ * （点击外部等）时通知宿主，条目点击、Esc 这类组件内部关闭必须在这里补齐。
  */
-function addItem(option: ContextMenuItemOption) {
-  items.value.push(option);
-  return { addItem };
+function closeMenu() {
+  close();
+  currentOption?.onVisibilityChange?.(false);
 }
 
 function onKeydown(e: KeyboardEvent) {
-  if (!activeState) {
+  if (!visible.value) {
     return;
   }
   for (let i = 0; i < activeIndexLength.value; i++) {
@@ -245,8 +187,8 @@ function onKeydown(e: KeyboardEvent) {
   }
   if (Utils.isKeyMatch({ keyCode: 27 }, e)) {
     e.preventDefault();
-    root.value!.blur();
-    hide();
+    root.value?.blur();
+    closeMenu();
   }
   onMenuKeydown(e);
 }
@@ -258,25 +200,22 @@ function onKeydown(e: KeyboardEvent) {
  * @param index `visibleItems` 的下标（即模板 `v-for` 的 i）。
  */
 function onItemClick(index: number) {
-  if (!activeState) {
+  if (!visible.value) {
     return;
   }
   items.value[activeIndexList[index]].callback(contextmenuEvent!);
-  hide();
+  closeMenu();
   setTimeout(() => {
     selected.value = -1;
   }, 2e2);
 }
 
-/** 菜单当前是否处于打开状态（供宿主判断点击行为，如 `TemplateFrame` 首次点击加载、再次点击收起） */
-function isActive() {
-  return activeState;
-}
-
-/** 暴露给宿主的操作面：注册条目、查询状态、手动关闭 */
-defineExpose({
-  addItem,
-  isActive,
-  hide,
+defineExpose<PopoverExpose<ContextMenuOption, Record<string, never>>>({
+  setOption,
+  inputEvents,
+  updatePos,
+  close,
+  getPopoverElement,
+  getAnchorElement,
 });
 </script>

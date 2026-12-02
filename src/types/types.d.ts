@@ -1092,12 +1092,15 @@ type AttitudeReactorsOption = import("./props").AttitudeReactorsOption;
 
 type LinkPreviewOption = import("./props").LinkPreviewOption;
 
+type ContextMenuOption = import("./props").ContextMenuOption;
+
 type PopoverOption =
   | InputListOption
   | AttitudePickerState
   | StickerViewerOption
   | AttitudeReactorsOption
-  | LinkPreviewOption;
+  | LinkPreviewOption
+  | ContextMenuOption;
 
 interface McmodEditorInnerMetaData {
   /**
@@ -1972,16 +1975,22 @@ type ContextMenuItem = {
   /** 点击触发的回调 */
   callback: ContextMenuCallback;
 };
-/** 全部已注册菜单项（`ContextMenu.items`） */
+/** 全部菜单项（右键菜单打开时渲染的候选集合） */
 type ContextMenuItems = ContextMenuItem[];
 
-/** 宿主传给 `ContextMenu.addItem` 的注册项（与 `ContextMenuItem` 形状一致，此处单列一份表示「注册」语义） */
+/** 宿主登记右键菜单时给出的条目（与 `ContextMenuItem` 形状一致，此处单列一份表示「注册」语义） */
 type ContextMenuItemOption = {
+  /** 菜单项 */
   key: string;
+  /** 选项需要携带的 class */
   classList?: string | string[];
+  /** HTML 文案 */
   text: string;
+  /** 快捷键 */
   shortcut?: Key;
+  /** 决定是否显示 */
   displayRule: ContextMenuDisplayRule;
+  /** 点击回调 */
   callback: ContextMenuCallback;
 };
 

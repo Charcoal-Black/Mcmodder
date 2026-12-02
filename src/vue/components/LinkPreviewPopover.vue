@@ -225,7 +225,9 @@ function setOption(newOption: LinkPreviewOption) {
     showTimer = null;
     // 取最新选项：同一资料的另一个链接可能在此期间接管了锚点
     const target = option.value;
-    if (!target || !target.anchorElement?.matches(":hover")) return;
+    if (!target) return;
+    const anchor = target.anchorElement;
+    if (!anchor || "toJSON" in anchor || !anchor.matches(":hover")) return;
     status.value = "loading";
     data.value = undefined;
     errorText.value = "";

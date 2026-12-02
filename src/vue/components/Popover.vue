@@ -30,6 +30,8 @@ const props = withDefaults(defineProps<PopoverProps>(), {
   zIndex: 500,
   direction: "up-down",
   align: "start",
+  offset: 0,
+  oppositeOffset: 0,
 });
 
 const listRef = useTemplateRef<HTMLElement>("list");
@@ -117,7 +119,8 @@ function clampToViewport(value: number, min: number, max: number) {
 /**
  * 列表的定位样式。
  *
- * 以锚点矩形为基准：`direction` 决定主展开方向，`align` 决定交叉轴上的对齐方式；
+ * 以锚点矩形为基准：`direction` 决定主展开方向，`align` 决定交叉轴上的对齐方式，
+ * `offset` / `oppositeOffset` 再分别在展开轴与交叉轴上做额外平移；
  * 任一方向放不下时都会把弹出框平移回视口内，避免超出页面或遮挡页面边缘。
  */
 const cssPos = computed(() => {
@@ -147,15 +150,18 @@ const cssPos = computed(() => {
   const maxWidth = Math.max(0, innerWidth - VIEWPORT_MARGIN * 2) + "px";
 
   if (placement.value === "left" || placement.value === "right") {
-    // 水平展开：`align` 控制与锚点在竖直方向上的对齐（start = 上边缘，center = 水平轴线）
+    // 水平展开：`align` 控制与锚点在竖直方向上的对齐（start = 上边缘，center = 水平轴线）；
+    // `offset` 沿展开轴平移，正值表示朝展开方向远离锚点；`oppositeOffset` 沿交叉轴平移。
     const left =
       placement.value === "right"
-        ? anchorDocRight + ANCHOR_GAP
-        : anchorDocLeft - popoverWidth - ANCHOR_GAP;
+        ? anchorDocRight + ANCHOR_GAP + props.offset
+        : anchorDocLeft - popoverWidth - ANCHOR_GAP - props.offset;
     const clampedLeft = clampToViewport(left, viewportLeft, viewportRight - popoverWidth);
 
     const top =
-      props.align === "center" ? anchorDocTop + (rect.height - listHeight.value) / 2 : anchorDocTop;
+      (props.align === "center"
+        ? anchorDocTop + (rect.height - listHeight.value) / 2
+        : anchorDocTop) + props.oppositeOffset;
     const clampedTop = clampToViewport(top, viewportTop, viewportBottom - listHeight.value);
 
     return {
@@ -165,9 +171,11 @@ const cssPos = computed(() => {
     };
   }
 
-  // 竖直展开：`align` 控制与锚点在水平方向上的对齐（start = 左边缘，center = 竖直轴线）
+  // 竖直展开：`align` 控制与锚点在水平方向上的对齐（start = 左边缘，center = 竖直轴线）；
+  // `offset` 沿展开轴平移，正值表示朝展开方向远离锚点；`oppositeOffset` 沿交叉轴平移。
   let left =
-    props.align === "center" ? anchorDocLeft + (rect.width - popoverWidth) / 2 : anchorDocLeft;
+    (props.align === "center" ? anchorDocLeft + (rect.width - popoverWidth) / 2 : anchorDocLeft) +
+    props.oppositeOffset;
   if (popoverWidth > 0) {
     // start 对齐时若右侧放不下，先尝试右对齐锚点右端，尽量覆盖锚点所在的水平范围；
     // 仍放不下则交给下面的视口钳制处理。
@@ -181,7 +189,8 @@ const cssPos = computed(() => {
   }
 
   if (placement.value === "top") {
-    const bottom = innerHeight - anchorDocTop;
+    // `bottom` 是距视口底部的距离：向上（正 offset）平移时该距离相应增大
+    const bottom = innerHeight - anchorDocTop + props.offset;
     return {
       left: left + "px",
       bottom: bottom + "px",
@@ -191,7 +200,7 @@ const cssPos = computed(() => {
 
   return {
     left: left + "px",
-    top: anchorDocBottom + "px",
+    top: anchorDocBottom + props.offset + "px",
     "max-width": maxWidth,
   };
 });
@@ -278,7 +287,8 @@ function updatePos() {
   if (!props.anchorElement) {
     return;
   }
-  rectRef.value = props.anchorElement.getBoundingClientRect();
+  const anchor = props.anchorElement;
+  rectRef.value = "toJSON" in anchor ? anchor : anchor.getBoundingClientRect();
   if (listRef.value) {
     const measured = listRef.value.getBoundingClientRect();
     if (measured.height > 0) {

@@ -80,8 +80,11 @@ export interface InputProps<T> {
 }
 
 export interface PopoverBaseOption {
-  /** 列表定位的锚点（以此元素的矩形计算位置与宽度）；缺省时用 `inputListBindElement` */
-  anchorElement?: HTMLElement;
+  /**
+   * 列表定位的锚点（以此元素的矩形计算位置与宽度）；缺省时用 `inputListBindElement`。
+   * 也可以直接给一个 `DOMRect`（如右键菜单把光标位置包装成零尺寸矩形）。
+   */
+  anchorElement?: HTMLElement | DOMRect;
   /** 若在弹出框已打开时再次触发，则关闭弹出框 */
   closeWhenClickAgain?: boolean;
   /**
@@ -271,6 +274,18 @@ export interface LinkPreviewOption extends PopoverBaseOption {
   kind: "item" | "class";
   /** 目标资料 ID */
   id: number;
+}
+
+export interface ContextMenuOption extends PopoverBaseOption {
+  type: "contextMenu";
+  /** 本次右键菜单要展示的条目（打开时仍会按各条的 `displayRule` 过滤） */
+  options: ContextMenuItemOption[];
+  /** 菜单打开位置（视口坐标，通常取右键事件的 `clientX` / `clientY`） */
+  x: number;
+  /** 菜单打开位置（视口坐标，通常取右键事件的 `clientX` / `clientY`） */
+  y: number;
+  /** 触发菜单的原始右键事件：供 `displayRule` 判断上下文，并在条目回调时透传 */
+  event: PointerEvent;
 }
 
 /** 弹出框控制器的跨实例查询接口：定位弹出框根节点、追溯其锚点 */

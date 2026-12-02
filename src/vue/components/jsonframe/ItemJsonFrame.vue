@@ -354,7 +354,7 @@ onMounted(() => {
   const frame = jsonFrame.value!;
   const table = frame!.table!;
   table
-    .contextMenu!.addItem({
+    .addContextMenuItem({
       key: "syncRow",
       text: "从百科同步此行数据",
       displayRule: (e) => {
@@ -363,25 +363,31 @@ onMounted(() => {
           index >= 0 &&
           table.getEditorData(index, "id") &&
           props.parent.currentUID &&
-          manualRequestQueue.isIdle
+          manualRequestQueue.isIdle &&
+          !table.isLoading
         );
       },
       callback: (e) => preSyncRow(table.getElementIndex(e.target)),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "syncMultipleRow",
       text: "从百科同步所有选中行数据",
       displayRule: (_e) => {
-        return !!(table.selectedRowCount && props.parent.currentUID && manualRequestQueue.isIdle);
+        return !!(
+          table.selectedRowCount &&
+          props.parent.currentUID &&
+          manualRequestQueue.isIdle &&
+          !table.isLoading
+        );
       },
       callback: (_e) => preSyncRow(table.getSelection()),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "manualSubmitRow",
       text: "提交此行数据至百科",
       displayRule: (e) => {
         const index = table.getElementIndex(e.target);
-        return !!(index >= 0 && props.parent.currentUID);
+        return !!(index >= 0 && props.parent.currentUID && !table.isLoading);
       },
       callback: (e) => preManualSubmitRow(table.getElementIndex(e.target)),
     });

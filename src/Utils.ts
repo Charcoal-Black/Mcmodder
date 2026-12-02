@@ -1189,9 +1189,9 @@ export class Utils {
       .replace(/[&<>"']/g, (char) => Utils.escapeHTMLMap[char as keyof typeof Utils.escapeHTMLMap]);
   }
 
-  /** 获取元素相对文档的绝对坐标（含滚动偏移） */
-  static getAbsolutePos(node: Element) {
-    const rect = node.getBoundingClientRect();
+  /** 获取元素（或给定的矩形）相对文档的绝对坐标（含滚动偏移） */
+  static getAbsolutePos(node: Element | DOMRect) {
+    const rect = "toJSON" in node ? node : node.getBoundingClientRect();
     return {
       x: window.scrollX + rect.left,
       y: window.scrollY + rect.top,
