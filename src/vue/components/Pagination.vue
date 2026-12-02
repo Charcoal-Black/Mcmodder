@@ -68,7 +68,7 @@ const regulatedPage = computed(() => {
 const pageRange = computed(() => {
   const l = Math.max(regulatedPage.value - RENDER_RANGE, 1);
   const r = Math.min(regulatedPage.value + RENDER_RANGE, Math.max(props.maxPage, 1));
-  return Utils.createRange(l, r);
+  return Utils.createRange(l, r + 1);
 });
 
 function setPage(newPage: number) {

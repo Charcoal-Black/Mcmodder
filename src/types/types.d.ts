@@ -2342,6 +2342,11 @@ interface ItemJsonFrameConfig {
 }
 
 interface ItemJsonFrameApplication {
+  rate: {
+    value: number;
+    text: string;
+  };
+  time: number;
   user: string;
   pid: number;
   name: string;

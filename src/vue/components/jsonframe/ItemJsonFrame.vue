@@ -271,6 +271,16 @@ const editConfigs = {
 } satisfies EditOptionsInitializer<Item>;
 
 const jsonApplicationColumnOptions = {
+  rate: [
+    "评分",
+    (data) => {
+      if (data.value < 1) {
+        return `<span class="text-muted">-</span>`;
+      }
+      return `<a class="text-success" data-toggle="tooltip" data-html="true" data-original-title="${data.text}">+${data.value}</a>`;
+    },
+  ],
+  time: ["创建时间", TableUtils.DISPLAYRULE_TIME_MILLISEC],
   user: ["发表者", TableUtils.DISPLAYRULE_LINK_CENTER_WITH_NAME],
   pid: [
     "所属楼层编号",
@@ -922,8 +932,28 @@ async function getJSONFromURL(url: string, ctx: TableContext<ItemJsonFrameApplic
     infoCopied.find("ignore_js_op").replaceWith("[JSON]");
     const avatar = json.parents(".plhin").find(".avatar a");
     const pid = Number(infoFrame.find(".t_f").first().attr("id")?.slice(12)); // postmessage_xxxxx
+    const timeNode = infoFrame.parents("tbody").first().find(".authi em");
+    const rateTable = infoFrame.parent().find(".ratl_l");
+    const rate = { value: 0, text: [] as string[] };
+    rateTable.find("tr").each((_, tr) => {
+      const tds = $(tr).children("td");
+      const uid = Number(tds.eq(0).find("a").eq(1).attr("href")?.split("&uid=")[1]);
+      const xi = tds[1].textContent?.trim();
+      const xg = tds[2].textContent?.trim() ?? "";
+      if (uid === 2 && xi?.startsWith("+")) {
+        rate.value += Number(xi.slice(2).trim());
+        rate.text.push(xg);
+      }
+    });
     if (isNaN(pid)) return;
     ctx.appendData({
+      rate: {
+        value: rate.value,
+        text: rate.text.join("<br>"),
+      },
+      time: Utils.parseUTC8Time(
+        timeNode.children("span").attr("title") ?? timeNode.text().replace("发表于 ", ""),
+      ),
       user: `${Utils.abstractLastFromURL(avatar.attr("href"), "center")},${avatar.children().attr("alt")}`,
       pid: pid,
       name: json.find("a").text(),
@@ -938,7 +968,7 @@ async function getJSONFromURL(url: string, ctx: TableContext<ItemJsonFrameApplic
   Utils.updateAllTooltip();
 
   // 读取尾页页码
-  const newMaxPage = Number(doc.find(".last").first().text().slice(4));
+  const newMaxPage = Number(doc.find(".pg label span").first().text().slice(3, -2).trim());
   if (Number.isFinite(newMaxPage)) {
     maxPage.value = newMaxPage;
   }
