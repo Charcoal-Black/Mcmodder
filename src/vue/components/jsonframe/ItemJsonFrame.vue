@@ -1025,17 +1025,25 @@ async function getJSONByPage(page: number, table: TableContext<ItemJsonFrameAppl
 }
 
 async function downloadAndImportFile(url: string) {
-  // TODO: 修复 UTF-8 => ISO-8859-1 乱码问题
-  let resp = await props.parent.web.createRequest({ url: url }, "下载JSON");
+  let resp = await props.parent.web.createRequest({ url }, "下载JSON");
   let headers = resp.responseHeaders;
   if (!headers.includes("content-type: application/octet-stream")) {
-    Utils.commonMsg("下载失败...", false);
+    if (resp.finalUrl.includes("center.mcmod.cn")) {
+      Utils.commonMsg(
+        "附件链接被重定向到了您的个人主页，" +
+          "这通常是由于社群未同步您的登录态所致，请手动访问一次社群后重试...",
+        false,
+      );
+    } else {
+      Utils.commonMsg("下载失败...", false);
+    }
     console.error("Error downloading JSON file: " + resp);
     return;
   }
   let name = headers.split('filename="')[1].split('"\r\n')[0];
-  let text = resp.responseText;
-  jsonFrame.value!.importFromText(text, name);
+  // 源站把 UTF-8 文本按 ISO-8859-1 存放，下载下来的内容与文件名都会是乱码，先还原再导入
+  let text = Utils.fixLatin1Mojibake(resp.responseText);
+  jsonFrame.value!.importFromText(text, Utils.fixLatin1Mojibake(name));
 }
 
 async function searchOnlineFiles() {

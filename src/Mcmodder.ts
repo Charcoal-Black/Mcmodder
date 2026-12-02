@@ -15,7 +15,7 @@ import { RequestToastBroadcaster } from "./widget/toast/RequestToastBroadcaster"
 import { LinkPreviewPopoverController } from "./widget/popover/LinkPreviewPopoverController";
 import { AdvancedUEditor } from "./ueditor/AdvancedUEditor";
 import { UEditor } from "./ueditor/UEditor";
-import { Utils, type ThemeColorSet } from "./Utils";
+import { Utils } from "./Utils";
 import { Values } from "./Values";
 import { Init } from "./init/Init";
 import { InitLoader } from "./loader/InitLoader";
@@ -60,7 +60,6 @@ export class Mcmodder {
   /** 自定义表态系统（全站单例：短评页与消息中心共用同一份计数缓存与未读统计） */
   attitudeSystem: AttitudeSystem;
   echartsUtils: EchartsUtils;
-  styleColors: ThemeColorSet;
   splash3D?: Splash3D;
   preferredWiderScreen = false;
   isNightMode = false;
@@ -117,10 +116,6 @@ export class Mcmodder {
     this.echartsUtils = new EchartsUtils(this);
 
     this.cfgutils = new ConfigUtils(this);
-    this.styleColors = {
-      tc1: this.configRepository.getSettings("themeColor1")!,
-      tc2: this.configRepository.getSettings("themeColor2")!,
-    };
 
     this.advutils = new AdvancementUtils(this);
     AdvancementLoader.run(this.advutils);

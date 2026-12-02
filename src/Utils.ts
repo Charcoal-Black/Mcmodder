@@ -2,10 +2,36 @@ import { GM_cookie } from "$";
 import { AnimationFrameScheduler } from "./AnimationFrameScheduler";
 import { Values } from "./Values";
 
-export interface ThemeColorSet {
-  tc1: string;
-  tc2: string;
-}
+/** Windows-1252 在 0x80~0x9F 区间与 Unicode 字符的对应关系，用于还原乱码文本的原始字节 */
+const CP1252_CHAR_TO_BYTE: Record<string, number> = {
+  "€": 0x80,
+  "‚": 0x82,
+  ƒ: 0x83,
+  "„": 0x84,
+  "…": 0x85,
+  "†": 0x86,
+  "‡": 0x87,
+  ˆ: 0x88,
+  "‰": 0x89,
+  Š: 0x8a,
+  "‹": 0x8b,
+  Œ: 0x8c,
+  Ž: 0x8e,
+  "‘": 0x91,
+  "’": 0x92,
+  "“": 0x93,
+  "”": 0x94,
+  "•": 0x95,
+  "–": 0x96,
+  "—": 0x97,
+  "˜": 0x98,
+  "™": 0x99,
+  š: 0x9a,
+  "›": 0x9b,
+  œ: 0x9c,
+  ž: 0x9e,
+  Ÿ: 0x9f,
+};
 
 /**
  * 全局工具类：只承载不依赖 `Mcmodder` 上下文的静态工具函数。
@@ -609,6 +635,36 @@ export class Utils {
       reader.onload = () => resolve(reader.result);
       reader.onerror = reject;
     });
+  }
+
+  /**
+   * 修复「UTF-8 文本被按 ISO-8859-1 / Windows-1252 解码」造成的乱码。
+   *
+   * 百科的 JSON 附件以 ISO-8859-1 存放（字节本身是 UTF-8），请求拿到的文本因此变成
+   * `ç™¾ç§‘` 这类字符。把每个字符还原回单字节、再按 UTF-8 严格解码即可复原。遇到无法
+   * 还原为单字节的字符（正常的非 Latin-1 文本）或还原后不是合法 UTF-8 时，原样返回。
+   * 循环处理数轮，以应对内容被重复错误转换的情况。
+   */
+  static fixLatin1Mojibake(text: string) {
+    let result = text;
+    for (let round = 0; round < 3; round++) {
+      const bytes = new Uint8Array(result.length);
+      for (let i = 0; i < result.length; i++) {
+        const code = result.charCodeAt(i);
+        const byte = code <= 0xff ? code : CP1252_CHAR_TO_BYTE[result[i]];
+        if (byte === undefined) return result;
+        bytes[i] = byte;
+      }
+      let decoded: string;
+      try {
+        decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        return result;
+      }
+      if (decoded === result) return result;
+      result = decoded;
+    }
+    return result;
   }
 
   /** 若字符串缺少 DataURL 前缀，则补上 `data:<mime>;base64,`（默认 image/png） */
