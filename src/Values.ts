@@ -49,7 +49,17 @@ export class Values {
     sprite: "https://i.mcmod.cn/editor/upload/20241019/1729313235_179043_fNWH.png",
     cake: "https://i.mcmod.cn/editor/upload/20250802/1754100170_179043_DWqe.png",
     candle: "https://i.mcmod.cn/editor/upload/20250802/1754100652_179043_shqU.png",
-    bg: "https://s21.ax1x.com/2025/01/05/pE9Avh4.jpg",
+    bg: [
+      "https://s21.ax1x.com/2025/01/05/pE9Avh4.jpg",
+      "https://s41.ax1x.com/2026/11/27/pnXRkwV.jpg",
+      "https://s41.ax1x.com/2026/11/27/pnXRAoT.jpg",
+      "https://s41.ax1x.com/2026/11/27/pnXRVFU.jpg",
+      "https://s41.ax1x.com/2026/11/27/pnXReW4.jpg",
+      "https://s41.ax1x.com/2026/11/27/pnXRul9.png",
+      "https://s41.ax1x.com/2026/12/03/pnxAOWq.png",
+      "https://s41.ax1x.com/2026/12/03/pnxALYn.png",
+      "https://s41.ax1x.com/2026/12/03/pnxAjS0.png",
+    ],
     mcmod: {
       js: {
         bootstrap: "/static/public/js/bootstrap.min.js",
@@ -90,7 +100,14 @@ export class Values {
       turndown: "https://cdnjs.cloudflare.com/ajax/libs/turndown/7.2.1/turndown.min.js",
     },
     nightMode: {
-      bg: "https://s41.ax1x.com/2026/05/13/peXw6Sg.png",
+      bg: [
+        "https://s41.ax1x.com/2026/05/13/peXw6Sg.png",
+        "https://s41.ax1x.com/2026/11/18/pnH0uQJ.png",
+        "https://s41.ax1x.com/2026/11/27/pnXRFe0.jpg",
+        "https://s41.ax1x.com/2026/11/27/pnXRZYF.jpg",
+        "https://s41.ax1x.com/2026/11/27/pnXRnSJ.png",
+        "https://s41.ax1x.com/2026/12/03/pnxAqFs.png",
+      ],
       imagesNone: "https://i.mcmod.cn/editor/upload/20241213/1734019784_179043_sDxX.jpg",
     },
     font: {

@@ -553,7 +553,7 @@ function getTitle(entry: InputSuggestion) {
   } else {
     res = entry.text;
     if (entry.desc) {
-      res += ` ${entry.desc}`;
+      res += ` - ${entry.desc}`;
     }
   }
   return res;

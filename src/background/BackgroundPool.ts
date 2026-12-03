@@ -115,8 +115,9 @@ export class BackgroundPool {
   static isOwnImage(url: string): boolean {
     if (url.trim().length === 0) return false;
     if (
-      BackgroundRepository.sameUrl(url, Values.assets.bg) ||
-      BackgroundRepository.sameUrl(url, Values.assets.nightMode.bg)
+      [...Values.assets.bg, ...Values.assets.nightMode.bg].some((bg) =>
+        BackgroundRepository.sameUrl(url, bg),
+      )
     ) {
       return true;
     }

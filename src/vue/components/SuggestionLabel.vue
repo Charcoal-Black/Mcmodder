@@ -16,7 +16,7 @@
     </span>
     <span v-if="item.desc" class="desc">
       <MatchedText v-if="rated(item)" :text="item.desc" :ranges="[item.ranges?.desc]" />
-      <template v-else>{{ item.value }}</template>
+      <template v-else>{{ item.desc }}</template>
     </span>
     <span v-if="item.text === undefined && item.showValue" class="value">
       &nbsp;
@@ -25,7 +25,7 @@
     <span v-if="item.alias !== undefined" class="alias">
       <span v-for="(alias, aliasIndex) in item.alias" :key="aliasIndex">
         <MatchedText v-if="rated(item)" :text="alias" :ranges="[item.ranges?.alias[aliasIndex]]" />
-        <template v-else>{{ item.value }}</template>
+        <template v-else>{{ item.alias }}</template>
       </span>
     </span>
   </span>

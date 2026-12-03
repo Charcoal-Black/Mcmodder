@@ -51,32 +51,29 @@ export class BackgroundRepository {
 
   /** 读取原始记录，不做迁移 */
   private readRaw(): Record<"day" | "night", BackgroundImageRow[]> {
+    const now = Date.now();
     try {
       const raw = GM_getValue(STORAGE_KEY);
       if (!raw)
         return {
-          day: [
-            {
-              id: 0,
-              slot: "day",
-              name: "默认背景",
-              type: "link",
-              dataUrl: Values.assets.bg,
-              order: 0,
-              addedAt: Date.now(),
-            },
-          ],
-          night: [
-            {
-              id: 1,
-              slot: "night",
-              name: "默认夜间背景",
-              type: "link",
-              dataUrl: Values.assets.nightMode.bg,
-              order: 0,
-              addedAt: Date.now(),
-            },
-          ],
+          day: Values.assets.bg.map((dataUrl, index) => ({
+            id: index,
+            slot: "day",
+            name: "默认背景",
+            type: "link",
+            dataUrl,
+            order: index,
+            addedAt: now,
+          })),
+          night: Values.assets.nightMode.bg.map((dataUrl, index) => ({
+            id: index + Values.assets.bg.length,
+            slot: "night",
+            name: "默认夜间背景",
+            type: "link",
+            dataUrl,
+            order: index,
+            addedAt: now,
+          })),
         };
       const parsed = JSON.parse(raw) as Partial<Record<"day" | "night", BackgroundImageRow[]>>;
       return {
