@@ -56,9 +56,9 @@ const error = ref<unknown>(null);
 
 watchEffect(() => {
   if (!raw.value) return;
-  let data: UnpurifiedItem;
+  let parsed: UnpurifiedItem;
   try {
-    data = JSON.parse(raw.value);
+    parsed = JSON.parse(raw.value);
   } catch (e) {
     if (e instanceof SyntaxError)
       errorMessage.value = "解析失败，请检查输入的 JSON 语法是否正确...";
@@ -67,39 +67,33 @@ watchEffect(() => {
     return;
   }
   try {
-    const item = Utils.normalizeExportedItem(data);
+    const item = Utils.normalizeExportedItem(parsed);
 
     const allFields = new Set(Object.keys(itemExportableFields));
     Object.keys(item).forEach((field) => allFields.delete(field));
     missingFields.value = [...allFields];
 
-    item.smallIcon = Utils.appendBase64ImgPrefix(item.smallIcon);
-    item.largeIcon = Utils.appendBase64ImgPrefix(item.largeIcon);
-    if (item.name === item.englishName) {
-      delete item.englishName;
-    }
-    $("[data-multi-id=name]").val(item.name);
-    $("[data-multi-id=ename]").val(item.englishName ?? "");
+    const data = Utils.itemToEditorData(item)["item-data"];
+
+    $("[data-multi-id=name]").val(data.name ?? "");
+    $("[data-multi-id=ename]").val(data.ename ?? "");
     $("#icon-32x")
-      .val(item.smallIcon ?? "")
+      .val(data["icon-32x-data"] ?? "")
       .change();
     $("#icon-128x")
-      .val(item.largeIcon ?? "")
+      .val(data["icon-128x-data"] ?? "")
       .change();
-    if (item.OredictList)
-      item.OredictList.slice(1, item.OredictList.length - 1)
+    if (data.oredict)
+      data.oredict
+        .slice(1, data.oredict.length - 1)
         .split(", ")
         .forEach((e) => {
           $("[data-multi-id=oredict]").prev().children().val(e).focusout();
         });
-    if (item.maxDurability) $("#item-damage").val(item.maxDurability);
-    $("#item-maxstack").val(item.maxStackSize ?? "");
-    let regName = item.registerName ?? "";
-    if (item.type === "Entity") {
-      regName = regName.replace(":entities/", ":");
-    }
-    $("#item-regname").val(regName);
-    if (item.metadata) $("#item-metadata").val(item.metadata);
+    if (data.damage) $("#item-damage").val(data.damage);
+    $("#item-maxstack").val(data.maxstack ?? "");
+    $("#item-regname").val(data.regname ?? "");
+    $("#item-metadata").val(data.metadata ?? "");
   } catch (e) {
     if (e instanceof TypeError) Utils.commonMsg(e.toString(), false);
     errorMessage.value = String(e);
@@ -125,7 +119,7 @@ defineExpose({
   font-size: inherit;
 }
 
-.mcmodder-json-autofill strong {
+.mcmodder-json-autofill p * {
   font-size: inherit !important;
 }
 </style>

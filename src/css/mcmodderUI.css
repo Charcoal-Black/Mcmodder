@@ -61,6 +61,7 @@
     var(--mcmodder-color-success),
     var(--mcmodder-color-success-transparent1)
   );
+  color: var(--mcmodder-color-success-dark2);
 }
 .btn.btn-warning:not(:disabled):not(.disabled):hover,
 .btn.btn-dark.btn-warning:not(:disabled):not(.disabled):hover,
@@ -70,6 +71,7 @@
     var(--mcmodder-color-warning),
     var(--mcmodder-color-warning-transparent1)
   );
+  color: var(--mcmodder-color-warning-dark2);
 }
 .btn.btn-danger:not(:disabled):not(.disabled):hover,
 .btn.btn-dark.btn-danger:not(:disabled):not(.disabled):hover,
@@ -79,6 +81,7 @@
     var(--mcmodder-color-danger),
     var(--mcmodder-color-danger-transparent1)
   );
+  color: var(--mcmodder-color-danger-dark2);
 }
 .btn:not(:disabled):not(.disabled):active,
 .btn-dark:not(:disabled):not(.disabled):active,

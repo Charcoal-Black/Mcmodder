@@ -58,7 +58,7 @@ export const classEditExample: ClassEdition = {
   refunder: 1,
   refundAt: REFUND_TIME,
   type: "1",
-  action: "class-edit",
+  action: "class_edit",
   editID: 0,
   classID: 8,
   edit: {
@@ -153,7 +153,7 @@ export const classEditExample: ClassEdition = {
 /** 一次「模组添加」：没有原内容，因此只会渲染一列 */
 export const classAddExample: ClassEdition = {
   ...classEditExample,
-  action: "class-add",
+  action: "class_add",
   id: CLASS_VERIFY_ID + 1,
   refundCount: 0,
   refundReason: "",
@@ -174,7 +174,7 @@ export const tabAddExample: TabEdition = {
   editID: 52,
   redoID: 0,
   type: "4",
-  action: "tab-add",
+  action: "tab_add",
   id: CLASS_VERIFY_ID + 2,
   edit: {
     gui: "1",

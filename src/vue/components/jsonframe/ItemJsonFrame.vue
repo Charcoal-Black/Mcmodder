@@ -152,6 +152,9 @@ import GenericTable from "../table/GenericTable.vue";
 import Pagination from "../Pagination.vue";
 import type { JsonFrameProps } from "../../../types/props";
 import { ItemIDBRepository } from "../../../jsonframe/repository/ItemIDBRepository.ts";
+import { SubmitRequestQueue } from "../../../requestqueue/SubmitRequestQueue.ts";
+import { McmodderConsole } from "../../../widget/logger/Console.ts";
+import { ensureArray } from "../../../CollectionUtils.ts";
 
 const props = withDefaults(
   defineProps<
@@ -310,6 +313,7 @@ const maxPage = ref(1);
 
 let inferRequestQueue: InferItemListRequestQueue | undefined;
 let detailedRequestQueue: DetailedItemListRequestQueue | undefined;
+let submitRequestQueue: SubmitRequestQueue | undefined;
 
 // 与另一个RequestQueue区分开，这个专用于处理用户手动发起的数据同步请求，只适用于小规模数据
 const manualRequestQueue = new DetailedItemListRequestQueue(props.parent, "manualRequestQueue");
@@ -328,6 +332,13 @@ onMounted(() => {
     6,
     750,
     logger.value!,
+  );
+  submitRequestQueue = new SubmitRequestQueue(
+    props.parent,
+    "submitRequestQueue",
+    1,
+    2000,
+    new McmodderConsole(),
   );
 
   InputListPopoverController.instance.add(typeInput.value!, {
@@ -384,7 +395,7 @@ onMounted(() => {
       text: "从百科同步所有选中行数据",
       displayRule: (_e) => {
         return !!(
-          table.selectedRowCount &&
+          table.selectedRowCount > 1 &&
           props.parent.currentUID &&
           manualRequestQueue.isIdle &&
           !table.isLoading
@@ -394,12 +405,36 @@ onMounted(() => {
     })
     .addContextMenuItem({
       key: "manualSubmitRow",
-      text: "提交此行数据至百科",
+      text: "提交此行数据至百科（打开编辑页）",
       displayRule: (e) => {
         const index = table.getElementIndex(e.target);
         return !!(index >= 0 && props.parent.currentUID && !table.isLoading);
       },
       callback: (e) => preManualSubmitRow(table.getElementIndex(e.target)),
+    })
+    .addContextMenuItem({
+      key: "autoSubmitRow",
+      text: "提交此行数据至百科（不打开编辑页）",
+      classList: "text-danger",
+      displayRule: (e) => {
+        const index = table.getElementIndex(e.target);
+        return !!(index >= 0 && props.parent.currentUID && !table.isLoading);
+      },
+      callback: (e) => autoSubmitRow(table.getElementIndex(e.target)),
+    })
+    .addContextMenuItem({
+      key: "autoSubmitMultipleRow",
+      text: "提交所有选中行数据至百科（不打开编辑页）",
+      classList: "text-danger",
+      displayRule: (_e) => {
+        return !!(
+          table.selectedRowCount > 1 &&
+          props.parent.currentUID &&
+          submitRequestQueue?.isIdle &&
+          !table.isLoading
+        );
+      },
+      callback: (_e) => autoSubmitRow(table.getSelection()),
     });
 
   jsonFrame.value!.addTool(
@@ -424,7 +459,7 @@ onMounted(() => {
     "submitedit",
     "提交所有改动至百科",
     () => !!(frame.activeFileName && table.unsaved),
-    () => frame.submitEdit(),
+    () => onSubmitEdit(),
     true,
   );
 });
@@ -1008,32 +1043,39 @@ async function syncRow(selection: TableRowSelection) {
   jsonFrame.value!.table!.execute(batch);
 }
 
+async function inquireClassID() {
+  let modID = null;
+  await swal.fire({
+    html: `
+    请输入目标模组的百科内数字 ID...
+    <input class="form-control" id="jsonframe-submit-classid" value="${Number(jsonFrame.value!.activeFileName.split("-")[0]) || ""}">
+  `,
+    showCancelButton: true,
+    confirmButtonText: "提交",
+    cancelButtonText: "取消",
+    preConfirm: () => {
+      const input = Number($("#jsonframe-submit-classid").val());
+      if (!Number.isInteger(input) || input < 1) {
+        Utils.commonMsg("请输入一个合法的数值~", true);
+        return false;
+      }
+      modID = input;
+      return true;
+    },
+  });
+  return modID as number | null;
+}
+
 async function preManualSubmitRow(index: number) {
   const data = jsonFrame.value!.table!.getData(index);
   if (data.id) {
     manualSubmitRow(`${props.parent.hostname}/item/edit/${data.id}/`, index);
     return;
   }
-  let modID = data.classID || Number(jsonFrame.value!.activeFileName.split("-")[0]);
-  if (!modID)
-    await swal.fire({
-      html: `
-      请输入目标模组的百科内数字 ID...
-      <input class="form-control" id="jsonframe-submit-classid">
-    `,
-      showCancelButton: true,
-      confirmButtonText: "提交",
-      cancelButtonText: "取消",
-      preConfirm: () => {
-        const input = Number($("#jsonframe-submit-classid").val());
-        if (isNaN(input) || !input) {
-          Utils.commonMsg("请输入一个合法的数值~", true);
-          return false;
-        }
-        modID = input;
-        return true;
-      },
-    });
+  let modID = data.classID || null;
+  if (!modID) {
+    modID = await inquireClassID();
+  }
   if (modID) {
     manualSubmitRow(`${props.parent.hostname}/item/add/${modID}/`, index);
   }
@@ -1045,15 +1087,50 @@ function manualSubmitRow(url: string, index: number) {
   GM_openInTab(`${url}?i=${interactID}`);
 }
 
-async function submitRow(selection: number | number[]) {
-  if (!(selection instanceof Array)) selection = [selection];
-  const length = selection.length;
-  const itemList = new Array(length);
-  for (const i in selection) {
-    itemList[i] = Utils.simpleDeepCopy(jsonFrame.value!.table!.getData(selection[i]));
+async function onSubmitEdit() {
+  if (!props.parent.currentUID) {
+    Utils.commonMsg("请先登录~", false);
+    return;
   }
-  // await this.manualSubmitQueue.run(itemList);
-  Utils.commonMsg("所有改动均已提交~");
+  const lv: number = configs.value.getProfile("lv");
+  const permission: Permission = configs.value.getProfile("permission");
+  if (lv < 5 && !(permission === "editor" || permission >= "admin")) {
+    Utils.commonMsg(
+      "当前提交编辑需要验证码，暂无法使用此功能~（免验证码条件：用户主站等级≥Lv.5 或 已是任意模组编辑员或拥有更高权限）",
+      false,
+    );
+    return;
+  }
+  const editedRows =
+    jsonFrame.value?.table
+      ?.getAllRowData()
+      .filter((row) => row.edited && Object.keys(row.edited).length > 0) ?? [];
+  if (editedRows.length < 1) {
+    Utils.commonMsg("没有被编辑过的行...", false);
+  }
+  Utils.commonMsg("开始自动提交...");
+  autoSubmitRow(editedRows.map((_row, index) => index));
+}
+
+async function autoSubmitRow(selection: Arrayable<number>) {
+  selection = ensureArray(selection);
+  const items = selection.map((index) =>
+    Utils.simpleDeepCopy(jsonFrame.value!.table!.getData(selection[index])),
+  );
+  let defaultClassID = null;
+  if (items.some((item) => !item.classID)) {
+    defaultClassID = await inquireClassID();
+    if (defaultClassID === null) return;
+  }
+  await submitRequestQueue?.runTasks(
+    items.map((item) => ({
+      config: Utils.createEditRequest(Utils.itemToEditorData(item, defaultClassID)),
+    })),
+  );
+  Utils.commonMsg(
+    "所有改动均已提交，当前此功能尚不稳定，建议逐一手动检查提交的内容是否正确！",
+    false,
+  );
 }
 
 async function getJSONByPage(page: number, table: TableContext<ItemJsonFrameApplication>) {
@@ -1239,6 +1316,5 @@ function more() {
 // 暂时没有用
 defineExpose({
   inferItemList,
-  submitRow,
 });
 </script>

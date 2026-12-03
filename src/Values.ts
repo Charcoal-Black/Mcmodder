@@ -493,19 +493,19 @@ export class Values {
   } as const;
 
   static readonly editActionTypes = [
-    { type: "1", id: "class-add", name: "模组添加" },
-    { type: "1", id: "class-edit", name: "模组编辑" },
-    { type: "2", id: "version-add", name: "日志添加" },
-    { type: "2", id: "version-edit", name: "日志编辑" },
-    { type: "3", id: "item-add", name: "资料添加" },
-    { type: "3", id: "item-edit", name: "资料编辑" },
-    { type: "4", id: "tab-add", name: "合成表添加" },
-    { type: "4", id: "tab-edit", name: "合成表编辑" },
-    { type: "4", id: "tab-delete", name: "合成表删除" }, // 合成表是唯一可删除的类型
-    { type: "5", id: "post-add", name: "教程添加" },
-    { type: "5", id: "post-edit", name: "教程编辑" },
-    { type: "8", id: "author-add", name: "作者添加" }, // 一般不会出现，作者通常随模组收录而自动添加，站内此入口也是隐藏的
-    { type: "8", id: "author-edit", name: "作者编辑" },
+    { type: "1", id: "class_add", name: "模组添加" },
+    { type: "1", id: "class_edit", name: "模组编辑" },
+    { type: "2", id: "version_add", name: "日志添加" },
+    { type: "2", id: "version_edit", name: "日志编辑" },
+    { type: "3", id: "item_add", name: "资料添加" },
+    { type: "3", id: "item_edit", name: "资料编辑" },
+    { type: "4", id: "tab_add", name: "合成表添加" },
+    { type: "4", id: "tab_edit", name: "合成表编辑" },
+    { type: "4", id: "tab_delete", name: "合成表删除" }, // 合成表是唯一可删除的类型
+    { type: "5", id: "post_add", name: "教程添加" },
+    { type: "5", id: "post_edit", name: "教程编辑" },
+    { type: "8", id: "author_add", name: "作者添加" }, // 一般不会出现，作者通常随模组收录而自动添加，站内此入口也是隐藏的
+    { type: "8", id: "author_edit", name: "作者编辑" },
   ] as const satisfies {
     type: keyof typeof Values.editTypes;
     id: string;

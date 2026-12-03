@@ -1983,7 +1983,7 @@ type ContextMenuItemOption = {
   /** 菜单项 */
   key: string;
   /** 选项需要携带的 class */
-  classList?: string | string[];
+  classList?: Arrayable<string>;
   /** HTML 文案 */
   text: string;
   /** 快捷键 */

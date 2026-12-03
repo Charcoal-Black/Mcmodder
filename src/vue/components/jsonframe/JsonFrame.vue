@@ -530,23 +530,6 @@ async function rename() {
   }*/
 }
 
-function submitEdit() {
-  if (!props.parent.currentUID) {
-    Utils.commonMsg("请先登录~", false);
-    return;
-  }
-  const lv: number = configs.value.getProfile("lv");
-  const permission: Permission = configs.value.getProfile("permission");
-  if (lv < 5 && !(permission === "editor" || permission >= "admin")) {
-    Utils.commonMsg(
-      "当前提交编辑需要验证码，暂无法使用此功能~（免验证码条件：用户主站等级≥Lv.5 或 已是任意模组编辑员或拥有更高权限）",
-      false,
-    );
-    return;
-  }
-  Utils.commonMsg("此功能尚未完工，敬请期待~");
-}
-
 function fileDeleteInquire(fileName: string): Promise<SweetAlertCallbackState<null>> {
   return new Promise((resolve) =>
     swal
@@ -645,7 +628,6 @@ defineExpose({
   updateSelection,
   writeWithLoading,
   addTool,
-  submitEdit,
   onCaughtParseException,
 
   // 暂时没有用

@@ -1,4 +1,4 @@
-import { GM_cookie } from "$";
+import { GM_cookie, type GmXmlhttpRequestOption } from "$";
 import { AnimationFrameScheduler } from "./AnimationFrameScheduler";
 import { Values } from "./Values";
 
@@ -1880,20 +1880,27 @@ export class Utils {
   }
 
   /** 将 `Item` 转换为物品编辑页提交所需的数据结构 */
-  static async itemToEditorData(item: Item): Promise<McmodItemEditorData> {
+  static itemToEditorData(item: Item, defaultClassID: number | null = null) {
     const res = { "item-data": {} } as DeepPartial<McmodItemEditorData>;
     const data = res["item-data"]! as Partial<McmodItemEditorInnerData>;
     if (item.id) {
-      res["action"] = "item-edit";
+      res["action"] = "item_edit";
       res["edit-id"] = item.id.toString();
     } else {
-      res["action"] = "item-add";
+      res["action"] = "item_add";
+      res["edit-id"] = "0";
     }
-    res["class-id"] = item.classID.toString();
+    res["class-id"] = (item.classID || defaultClassID)?.toString() ?? "";
+    res["redo-id"] = "0";
 
     data["content"] = item.content || "";
     data["name"] = item.name;
     if (item.englishName) data["ename"] = item.englishName;
+    let regname = item.registerName ?? "";
+    if (item.type === "Entity") {
+      regname = regname.replace(":entities/", ":");
+    }
+    data["regname"] = regname;
     data["category"] = { 0: "1" };
     data["type"] = item.creativeTabName;
     data["icon-32x-data"] =
@@ -1903,7 +1910,9 @@ export class Utils {
     data["is-general-node"] = "0";
     data["is-general-parents"] = "0";
     if (item.OredictList) data["oredict"] = Utils.parseOredictList(item.OredictList).join(",");
-    if (item.maxStackSize != undefined) data["maxstack"] = item.maxStackSize.toString();
+    if (item.maxStackSize !== undefined) data["maxstack"] = item.maxStackSize.toString();
+    if (item.maxDurability !== undefined) data["damage"] = item.maxDurability.toString();
+    if (item.metadata !== undefined) data["metadata"] = item.metadata.toString();
     // if (item.tools) data["tools"] = item.tools;
 
     return res as McmodItemEditorData;
@@ -1935,6 +1944,23 @@ export class Utils {
     if (generalAlert.length)
       res.generalTo = Utils.abstractIDFromURL(generalAlert.find("a").attr("href"), "item");
     return res;
+  }
+
+  static createEditRequest(data: McmodItemEditorData) {
+    return {
+      url: "https://event.mcmod.cn/action/edit/doEdit/",
+      data: $.param({ data: JSON.stringify(data) }),
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+        Origin: "https://www.mcmod.cn",
+        Referer: "https://www.mcmod.cn/",
+        Priority: "u=0",
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Site": "same-site",
+      },
+    } as GmXmlhttpRequestOption<"text", unknown>;
   }
 
   // static parseClassEditorDocument(_$doc: JQuery = $(document)) {

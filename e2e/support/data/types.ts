@@ -325,7 +325,7 @@ export type McmodPost = Pick<McmodPostEditorInnerData, "copyright" | "name"> & {
   personal: boolean;
 };
 
-/** 编辑动作 ID（`Values.editActionIDMap` 的键，如 `class-edit`） */
+/** 编辑动作 ID（`Values.editActionIDMap` 的键，如 `class_edit`） */
 export type EditActionID = (typeof Values.editActionTypes)[number]["id"];
 
 /** 编辑类型 ID（`Values.editTypes` 的键） */

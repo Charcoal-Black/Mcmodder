@@ -36,7 +36,11 @@ import { RequestQueue } from "./RequestQueue";
  * 不涉及 HTTP 的本地异步任务不需要继承本类（也就没有备份 / 暂停 / 限速这几层），
  * 直接实例化 {@link RequestQueue} 并调用它的 `runTasks` 即可。
  */
-export abstract class WebRequestQueue<R, C> extends RequestQueue<WebRequest, R, C> {
+export abstract class WebRequestQueue<R, C = Record<string, never>> extends RequestQueue<
+  WebRequest,
+  R,
+  C
+> {
   /** 每派发多少个请求做一次现场备份（静态队列按 `progress` 计，动态队列按成功数计） */
   protected static readonly BACKUP_FREQUENCY = 50;
   /** 是否处于暂停态（`run()` 中调用不会立即生效，只挡住后续派发） */
@@ -158,6 +162,26 @@ export abstract class WebRequestQueue<R, C> extends RequestQueue<WebRequest, R, 
     return new Promise<void>((resolve) => resolve());
   }
 
+  /** 主要用于控制重试逻辑，仅当需要自定义重试规则时重写，否则只需要重写 {@link onCallback} 即可 */
+  protected isSuccessfulRequest(resp: GmResponseEvent<"text", unknown>) {
+    if (resp.status === 200 || resp.status === 301) {
+      return { success: true };
+    }
+    // 网络连接成功但返回异常
+    this.logger?.error(`访问失败 ${resp.status}: ${resp.statusText}`);
+    console.error("Failed to access: ", resp);
+    if (resp.status === 429) {
+      // 被限流：间隔 30 倍后重发同一个下标（重发会走 `create` 重新登记进 running）
+      this.logger?.error("等待重试");
+      return {
+        success: false,
+        retry: 30,
+      };
+    }
+    // 其它状态码（如 404）视为「这一项本来就不存在」，直接放弃，对应结果槽位留空
+    return { success: false };
+  }
+
   private createWebRequestPromise(
     request: WebRequest,
     index: number,
@@ -179,19 +203,12 @@ export abstract class WebRequestQueue<R, C> extends RequestQueue<WebRequest, R, 
       });
     })
       .then((resp) => {
-        if (resp.status === 200 || resp.status === 301) {
+        const { success, retry } = this.isSuccessfulRequest(resp);
+        if (success) {
           result.success = true;
           result.value = this.onCallback(resp, index, this.execution!.queue);
-        } else {
-          // 网络连接成功但返回异常
-          this.logger?.error(`访问失败 ${resp.status}: ${resp.statusText}`);
-          console.error("Failed to access: ", resp);
-          if (resp.status === 429) {
-            // 被限流：间隔 30 倍后重发同一个下标（重发会走 `create` 重新登记进 running）
-            this.logger?.error("等待重试");
-            this.sendRequest(index, baseInterval * 30, baseInterval);
-          }
-          // 其它状态码（如 404）视为「这一项本来就不存在」，直接放弃，对应结果槽位留空
+        } else if (retry) {
+          this.sendRequest(index, baseInterval * retry, baseInterval);
         }
         return result;
       })
@@ -297,11 +314,6 @@ export abstract class WebRequestQueue<R, C> extends RequestQueue<WebRequest, R, 
    */
   override async execute(isRestoredFromBackup = false) {
     if (!isRestoredFromBackup) {
-      // 不许重入；空队列是合法状态，建好现场后循环会直接收尾
-      if (!this.isIdle) {
-        console.error("该队列已在运行中");
-        return;
-      }
       this.initializeExecution();
     }
     if (!this.execution || this.running === undefined) return;
