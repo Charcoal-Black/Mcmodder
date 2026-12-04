@@ -1,11 +1,37 @@
-import { GM_cookie } from "$";
+import { GM_cookie, type GmXmlhttpRequestOption } from "$";
 import { AnimationFrameScheduler } from "./AnimationFrameScheduler";
 import { Values } from "./Values";
 
-export interface ThemeColorSet {
-  tc1: string;
-  tc2: string;
-}
+/** Windows-1252 在 0x80~0x9F 区间与 Unicode 字符的对应关系，用于还原乱码文本的原始字节 */
+const CP1252_CHAR_TO_BYTE: Record<string, number> = {
+  "€": 0x80,
+  "‚": 0x82,
+  ƒ: 0x83,
+  "„": 0x84,
+  "…": 0x85,
+  "†": 0x86,
+  "‡": 0x87,
+  ˆ: 0x88,
+  "‰": 0x89,
+  Š: 0x8a,
+  "‹": 0x8b,
+  Œ: 0x8c,
+  Ž: 0x8e,
+  "‘": 0x91,
+  "’": 0x92,
+  "“": 0x93,
+  "”": 0x94,
+  "•": 0x95,
+  "–": 0x96,
+  "—": 0x97,
+  "˜": 0x98,
+  "™": 0x99,
+  š: 0x9a,
+  "›": 0x9b,
+  œ: 0x9c,
+  ž: 0x9e,
+  Ÿ: 0x9f,
+};
 
 /**
  * 全局工具类：只承载不依赖 `Mcmodder` 上下文的静态工具函数。
@@ -611,6 +637,36 @@ export class Utils {
     });
   }
 
+  /**
+   * 修复「UTF-8 文本被按 ISO-8859-1 / Windows-1252 解码」造成的乱码。
+   *
+   * 百科的 JSON 附件以 ISO-8859-1 存放（字节本身是 UTF-8），请求拿到的文本因此变成
+   * `ç™¾ç§‘` 这类字符。把每个字符还原回单字节、再按 UTF-8 严格解码即可复原。遇到无法
+   * 还原为单字节的字符（正常的非 Latin-1 文本）或还原后不是合法 UTF-8 时，原样返回。
+   * 循环处理数轮，以应对内容被重复错误转换的情况。
+   */
+  static fixLatin1Mojibake(text: string) {
+    let result = text;
+    for (let round = 0; round < 3; round++) {
+      const bytes = new Uint8Array(result.length);
+      for (let i = 0; i < result.length; i++) {
+        const code = result.charCodeAt(i);
+        const byte = code <= 0xff ? code : CP1252_CHAR_TO_BYTE[result[i]];
+        if (byte === undefined) return result;
+        bytes[i] = byte;
+      }
+      let decoded: string;
+      try {
+        decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        return result;
+      }
+      if (decoded === result) return result;
+      result = decoded;
+    }
+    return result;
+  }
+
   /** 若字符串缺少 DataURL 前缀，则补上 `data:<mime>;base64,`（默认 image/png） */
   static appendBase64ImgPrefix(v?: string, defaultMimeType?: string) {
     const mimeType = defaultMimeType ?? "image/png";
@@ -742,6 +798,22 @@ export class Utils {
   /** 生成矿物词典/物品标签页 URL */
   static getOredictURL(oredict: string) {
     return `${Values.hostname}/oredict/${oredict}-1.html`;
+  }
+
+  /**
+   * 解析矿物词典/物品标签的序列化字符串（如 `[minecraft:planks,forge:ingots/gold]`）。
+   *
+   * 兼容各导出器的差异：允许逗号后带空格（IRR、IconR 的 Forge 移植）、首尾多余空白，
+   * 缺少方括号时也能解析；空串与 `[]` 都返回空数组。
+   */
+  static parseOredictList(serialized?: string) {
+    if (!serialized) return [];
+    const inner =
+      serialized.startsWith("[") && serialized.endsWith("]") ? serialized.slice(1, -1) : serialized;
+    return inner
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean);
   }
 
   /** 生成用户个人中心页 URL */
@@ -1096,12 +1168,11 @@ export class Utils {
   }
 
   /** 生成指定长度的随机字符串（字母数字+下划线） */
-  static randStr(l = 32) {
-    const t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
-    const n = t.length;
-    let r = "";
-    for (let i = 0; i < l; i++) r += t.charAt(Math.floor(Math.random() * n));
-    return r;
+  static randStr(length = 32) {
+    const dict = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
+    return Array.from({ length }, () => dict.charAt(Math.floor(Math.random() * dict.length))).join(
+      "",
+    );
   }
 
   private static readonly escapeHTMLMap = {
@@ -1118,9 +1189,9 @@ export class Utils {
       .replace(/[&<>"']/g, (char) => Utils.escapeHTMLMap[char as keyof typeof Utils.escapeHTMLMap]);
   }
 
-  /** 获取元素相对文档的绝对坐标（含滚动偏移） */
-  static getAbsolutePos(node: Element) {
-    const rect = node.getBoundingClientRect();
+  /** 获取元素（或给定的矩形）相对文档的绝对坐标（含滚动偏移） */
+  static getAbsolutePos(node: Element | DOMRect) {
+    const rect = "toJSON" in node ? node : node.getBoundingClientRect();
     return {
       x: window.scrollX + rect.left,
       y: window.scrollY + rect.top,
@@ -1622,6 +1693,143 @@ export class Utils {
     return res;
   }
 
+  /**
+   * 把各导出器生成的一行数据归一化为脚本内部的 `Item` 字段。
+   *
+   * 导出器之间的差异（详见 `docs/export-json-format.md`）：
+   * - IRR、IconR 的 Forge 移植：`maxStacksSize`、`CreativeTabName`，标签以 `", "` 分隔；
+   * - IconR v2（Fabric）：堆叠数与耐久是字符串，标签是数组形式的 `TagList`，
+   *   且 `type` 恒为 `Item`（方块也如此，此处无法区分）；
+   * - Darknight 的移植：不输出创造模式物品栏名称，`creativeTabName` 留空即可；
+   * - MAEx：`<ns>_all.json` 混有实体/效果/流体记录，由 `kind` 区分。
+   */
+  static normalizeExportedItem(data: UnpurifiedItem) {
+    if (data.maxStacksSize !== undefined) {
+      data.maxStackSize = data.maxStacksSize;
+      delete data.maxStacksSize;
+    }
+    if (data.CreativeTabName !== undefined) {
+      data.creativeTabName = data.CreativeTabName;
+      delete data.CreativeTabName;
+    }
+    const toNumber = (value?: string | number) => {
+      if (value === undefined || value === "") return undefined;
+      const num = Number(value);
+      return Number.isNaN(num) ? undefined : num;
+    };
+    // IconR v2 把数值序列化成字符串，解析失败或为空时删掉该字段，避免把脏数据写进资料
+    const maxStackSize = toNumber(data.maxStackSize);
+    if (maxStackSize === undefined) delete data.maxStackSize;
+    else data.maxStackSize = maxStackSize;
+    const maxDurability = toNumber(data.maxDurability);
+    if (maxDurability === undefined) delete data.maxDurability;
+    else data.maxDurability = maxDurability;
+    const metadata = toNumber(data.metadata);
+    if (metadata === undefined) delete data.metadata;
+    else data.metadata = metadata;
+    // IRR（及其前身 IR）沿用 1.12 的「损耗值」语义：maxDurability = getMaxDamage() + 1，
+    // 不可损伤物品也会写成 1；而百科的「最大耐久」就是 getMaxDamage()。
+    // 带 metadata 的行只可能来自 1.12 系导出器，据此回退一位。
+    if (metadata !== undefined && maxDurability !== undefined)
+      data.maxDurability = Math.max(0, maxDurability - 1);
+
+    // IconR v2 用 `TagList` 数组代替 `OredictList` 字符串
+    const tagList = data.TagList;
+    if (tagList !== undefined) {
+      data.OredictList = `[${(tagList instanceof Array ? tagList : Utils.parseOredictList(tagList))
+        .map((tag) => tag.trim())
+        .filter(Boolean)
+        .join(",")}]`;
+      delete data.TagList;
+    }
+    // 统一去除逗号后的空格（IRR 与 IconR 的 Forge 移植会带空格）
+    if (data.OredictList !== undefined)
+      data.OredictList = `[${Utils.parseOredictList(data.OredictList).join(",")}]`;
+    return data as Item;
+  }
+
+  /**
+   * 从物品资料页中解析正文 HTML。
+   *
+   * 引用资料时站点会在正文前插入 `legend`，其中最后一个链接是编辑入口；
+   * 预览里不需要它，故在克隆节点上移除后返回。
+   */
+  static parseItemContent($doc: JQuery = $(document)) {
+    const $content = $doc.find(".item-content.common-text.font14").first();
+    if (!$content.length) return "";
+    const $clone = $content.clone();
+    $clone.find(".quote_text legend a").last().remove();
+    return $clone.html() ?? "";
+  }
+
+  /**
+   * 从物品资料页右侧信息表中解析出结构化行。
+   *
+   * 图标行与「查看合成/用途」行都是 `colspan=2`，分别跳过、单独取链接；
+   * 其余两列行按「字段名 / 字段值」解析，值里的图片用 `alt` 兜底。
+   */
+  static parseItemInfoTable($doc: JQuery = $(document)) {
+    const $table = $doc.find(".item-data .item-info-table .righttable").first();
+    const infoRows: LinkPreviewInfoRow[] = [];
+    let tabUrl: string | undefined;
+    if (!$table.length) return { infoRows, tabUrl };
+
+    const absoluteURL = (url: string | undefined) => {
+      if (!url) return undefined;
+      try {
+        return new URL(url, Values.hostname).href;
+      } catch {
+        return undefined;
+      }
+    };
+
+    $table.find("tr").each((_, tr) => {
+      const $tr = $(tr);
+      const $tabLink = $tr.find('a[href*="/item/tab/"]').first();
+      if ($tabLink.length) tabUrl = absoluteURL($tabLink.attr("href"));
+
+      const $cells = $tr.children("td");
+      if ($cells.length < 2) return;
+
+      const label = $cells
+        .eq(0)
+        .text()
+        .trim()
+        .replace(/[：:]$/, "");
+      if (!label) return;
+
+      const $valueCell = $cells.eq(1);
+      const value =
+        $valueCell.text().trim() ||
+        $valueCell
+          .find("img[alt]")
+          .map((_, img) => $(img).attr("alt")?.trim() ?? "")
+          .get()
+          .filter(Boolean)
+          .join("、");
+      if (!value) return;
+
+      infoRows.push({
+        label,
+        value,
+        href: absoluteURL($valueCell.find("a[href]").first().attr("href")),
+      });
+    });
+
+    return { infoRows, tabUrl };
+  }
+
+  /** 从物品资料页中解析预览所需的完整结构化数据 */
+  static parseItemPreview($doc: JQuery = $(document)): ItemPreview {
+    const { infoRows, tabUrl } = Utils.parseItemInfoTable($doc);
+    return {
+      ...Utils.parseItemDocument($doc),
+      content: Utils.parseItemContent($doc),
+      infoRows,
+      tabUrl,
+    };
+  }
+
   /** 从模组页 DOM 中解析模组信息，返回节点与 `classData` */
   static parseClassDocument($doc: JQuery = $(document)) {
     const name = $doc.find(".class-title h3");
@@ -1640,21 +1848,59 @@ export class Utils {
     };
   }
 
+  /** 从模组页中解析正文 HTML */
+  static parseClassContent($doc: JQuery = $(document)) {
+    return $doc.find(".class-menu-main .text-area.common-text.font14").first().html() ?? "";
+  }
+
+  /** 从模组页中解析状态 / 开源标签（含站点配色编号与悬浮说明） */
+  static parseClassTag($doc: JQuery, type: "status" | "source"): ClassPreviewTag | undefined {
+    const $tag = $doc.find(`.class-title .class-${type}`).first();
+    if (!$tag.length) return;
+    const text = $tag.text().trim();
+    if (!text) return;
+    const level = ($tag.attr("class") ?? "").match(new RegExp(`${type}-(\\d+)`))?.[1];
+    return {
+      text,
+      level: level === undefined ? undefined : Number(level),
+      description: $tag.attr("data-original-title") ?? $tag.attr("title") ?? undefined,
+    };
+  }
+
+  /** 从模组页中解析预览所需的完整结构化数据 */
+  static parseClassPreview($doc: JQuery = $(document)): ClassPreview {
+    const { classData } = Utils.parseClassDocument($doc);
+    return {
+      ...classData,
+      id: 0,
+      content: Utils.parseClassContent($doc),
+      status: Utils.parseClassTag($doc, "status"),
+      source: Utils.parseClassTag($doc, "source"),
+    };
+  }
+
   /** 将 `Item` 转换为物品编辑页提交所需的数据结构 */
-  static async itemToEditorData(item: Item): Promise<McmodItemEditorData> {
+  static itemToEditorData(item: Item, defaultClassID: number | null = null) {
     const res = { "item-data": {} } as DeepPartial<McmodItemEditorData>;
     const data = res["item-data"]! as Partial<McmodItemEditorInnerData>;
     if (item.id) {
-      res["action"] = "item-edit";
+      res["action"] = "item_edit";
       res["edit-id"] = item.id.toString();
     } else {
-      res["action"] = "item-add";
+      res["action"] = "item_add";
+      res["edit-id"] = "0";
     }
-    res["class-id"] = item.classID.toString();
+    res["class-id"] = (item.classID || defaultClassID)?.toString() ?? "";
+    res["redo-id"] = "0";
 
     data["content"] = item.content || "";
     data["name"] = item.name;
     if (item.englishName) data["ename"] = item.englishName;
+    let regname = item.registerName ?? "";
+    if (item.type === "Entity") {
+      regname = regname.replace(":entities/", ":");
+    }
+    data["regname"] = regname;
     data["category"] = { 0: "1" };
     data["type"] = item.creativeTabName;
     data["icon-32x-data"] =
@@ -1663,9 +1909,10 @@ export class Utils {
       item.largeIcon || Utils.appendBase64ImgPrefix(Utils.getImageURLByItemID(item.id, 128)) || "";
     data["is-general-node"] = "0";
     data["is-general-parents"] = "0";
-    if (item.OredictList && item.OredictList.length <= 2)
-      data["oredict"] = item.OredictList.slice(1, -1).replaceAll(", ", ",");
-    if (item.maxStackSize != undefined) data["maxstack"] = item.maxStackSize.toString();
+    if (item.OredictList) data["oredict"] = Utils.parseOredictList(item.OredictList).join(",");
+    if (item.maxStackSize !== undefined) data["maxstack"] = item.maxStackSize.toString();
+    if (item.maxDurability !== undefined) data["damage"] = item.maxDurability.toString();
+    if (item.metadata !== undefined) data["metadata"] = item.metadata.toString();
     // if (item.tools) data["tools"] = item.tools;
 
     return res as McmodItemEditorData;
@@ -1697,6 +1944,23 @@ export class Utils {
     if (generalAlert.length)
       res.generalTo = Utils.abstractIDFromURL(generalAlert.find("a").attr("href"), "item");
     return res;
+  }
+
+  static createEditRequest(data: McmodItemEditorData) {
+    return {
+      url: "https://event.mcmod.cn/action/edit/doEdit/",
+      data: $.param({ data: JSON.stringify(data) }),
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+        Origin: "https://www.mcmod.cn",
+        Referer: "https://www.mcmod.cn/",
+        Priority: "u=0",
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Site": "same-site",
+      },
+    } as GmXmlhttpRequestOption<"text", unknown>;
   }
 
   // static parseClassEditorDocument(_$doc: JQuery = $(document)) {

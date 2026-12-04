@@ -16,8 +16,8 @@ const DEFAULT_Z_INDEX = 500;
 
 /** 透传给 `<Popover>` 的属性 */
 export interface PopoverProps {
-  /** 定位锚点（以此元素的矩形计算位置与宽度） */
-  anchorElement: HTMLElement | undefined;
+  /** 定位锚点（以此元素的矩形计算位置与宽度；也接受现成的 `DOMRect`） */
+  anchorElement: HTMLElement | DOMRect | undefined;
   /** {@link PopoverBaseOption.zIndex} */
   zIndex: number;
   /** 最大高度限制（`null` = 不限） */
@@ -50,6 +50,12 @@ export interface PopoverProps {
    * @default "start"
    */
   align?: "start" | "center";
+
+  /** 弹出框在展开方向上相对于锚点的偏移量（取展开方向为正方向，正值远离锚点） */
+  offset?: number;
+
+  /** 弹出框在与展开方向垂直的方向上相对于锚点的偏移量（取向右/向下为正方向） */
+  oppositeOffset?: number;
 }
 
 /** `usePopoverHost` 的可选参数 */
@@ -65,19 +71,26 @@ export interface UsePopoverHostOptions {
   onOpen?: () => void;
   /** 最大高度限制（`null` = 不限） */
   maxHeight?: number | null;
-  /** {@link PopoverBaseOption.direction} */
+  /** {@link PopoverProps.zIndex} */
+  zIndex?: Required<PopoverProps>["zIndex"];
+  /** {@link PopoverProps.direction} */
   direction?: Required<PopoverProps>["direction"];
-  /** {@link PopoverBaseOption.align} */
+  /** {@link PopoverProps.align} */
   align?: Required<PopoverProps>["align"];
+  /** {@link PopoverProps.offset} */
+  offset?: Required<PopoverProps>["offset"];
+  /** {@link PopoverProps.oppositeOffset} */
+  oppositeOffset?: Required<PopoverProps>["oppositeOffset"];
 }
 
 /**
  * 弹出框宿主（`Popover` 组件）的通用接线。
  *
- * 三个弹出框组件（候选列表 `InputList`、表态面板 `AttitudePicker`、贴纸查看器 `StickerPopover`）
- * 长成同一个样子：根节点是 `<Popover>`，要把锚点等属性透传给它，并且都要对外提供
- * `updatePos`（跟随锚点重新定位）与 `close`（收起）两个接口——控制器正是这样调用它们的。
- * 这部分接线集中在这里，三个组件各自只留自己的业务逻辑。
+ * 各弹出框组件（候选列表 `InputList`、表态面板 `AttitudePicker`、贴纸查看器 `StickerPopover`、
+ * 资料预览 `LinkPreviewPopover`、右键菜单 `ContextMenu` 等）长成同一个样子：根节点是
+ * `<Popover>`，要把锚点等属性透传给它，并且都要对外提供 `updatePos`（跟随锚点重新定位）
+ * 与 `close`（收起）两个接口——控制器正是这样调用它们的。
+ * 这部分接线集中在这里，各组件只留自己的业务逻辑。
  *
  * 用法：
  * ```ts
@@ -94,10 +107,12 @@ export function usePopoverHost(options: UsePopoverHostOptions = {}) {
   /** 透传给 `<Popover>` 的属性（模板里 `v-bind="popoverProps"`） */
   const popoverProps = reactive<PopoverProps>({
     anchorElement: undefined,
-    zIndex: DEFAULT_Z_INDEX,
+    zIndex: options.zIndex ?? DEFAULT_Z_INDEX,
     maxHeight: options.maxHeight ?? null,
     direction: options.direction ?? "up-down",
     align: options.align ?? "start",
+    offset: options.offset ?? 0,
+    oppositeOffset: options.oppositeOffset ?? 0,
   });
 
   // 显隐同步：显示状态一变就通知 `Popover`（它据此播放淡入淡出），打开时再量一次高度
@@ -116,7 +131,7 @@ export function usePopoverHost(options: UsePopoverHostOptions = {}) {
    */
   function applyOption(option: PopoverBaseOption) {
     popoverProps.anchorElement = option.anchorElement;
-    popoverProps.zIndex = option.zIndex ?? DEFAULT_Z_INDEX;
+    popoverProps.zIndex = option.zIndex ?? options.zIndex ?? DEFAULT_Z_INDEX;
   }
 
   /** 重新量一次锚点位置（页面滚动 / 缩放时由控制器调用） */
@@ -136,7 +151,8 @@ export function usePopoverHost(options: UsePopoverHostOptions = {}) {
 
   /** 当前弹出框的锚点元素：控制器据此追踪弹出框之间的嵌套关系 */
   function getAnchorElement() {
-    return popoverProps.anchorElement;
+    const anchor = popoverProps.anchorElement;
+    return anchor ? ("toJSON" in anchor ? undefined : anchor) : undefined;
   }
 
   return {

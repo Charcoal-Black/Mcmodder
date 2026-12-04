@@ -61,6 +61,7 @@
     var(--mcmodder-color-success),
     var(--mcmodder-color-success-transparent1)
   );
+  color: var(--mcmodder-color-success-dark2);
 }
 .btn.btn-warning:not(:disabled):not(.disabled):hover,
 .btn.btn-dark.btn-warning:not(:disabled):not(.disabled):hover,
@@ -70,6 +71,7 @@
     var(--mcmodder-color-warning),
     var(--mcmodder-color-warning-transparent1)
   );
+  color: var(--mcmodder-color-warning-dark2);
 }
 .btn.btn-danger:not(:disabled):not(.disabled):hover,
 .btn.btn-dark.btn-danger:not(:disabled):not(.disabled):hover,
@@ -79,6 +81,7 @@
     var(--mcmodder-color-danger),
     var(--mcmodder-color-danger-transparent1)
   );
+  color: var(--mcmodder-color-danger-dark2);
 }
 .btn:not(:disabled):not(.disabled):active,
 .btn-dark:not(:disabled):not(.disabled):active,
@@ -137,7 +140,7 @@ body > .content,
 .center-block-head .title,
 .common-center .post-row .postname .name h5,
 .common-center .right .class-title h3,
-.mcmodder-preview-frame .class-title h3,
+.mcmodder-linkpreview-frame .class-title h3,
 .common-comment-block .comment-title,
 .mcmodder-title,
 .modal-title,
@@ -193,7 +196,8 @@ body > .content,
   padding: 5px 0;
   text-wrap: nowrap;
 }
-.setting-item .checkbox label {
+.setting-item .checkbox label,
+.setting-item .radio label {
   margin: 0.25rem 0;
 }
 .itemname h5 {
@@ -1044,28 +1048,33 @@ body .edui-default .edui-editor-toolbarboxinner {
 .center-item-popover-b {
   background: linear-gradient(45deg, var(--mcmodder-color-primary), var(--mcmodder-color-accent));
 }
-.checkbox label::before {
+.checkbox label::before,
+.radio label::before {
   outline-offset: -2px;
 }
 .checkbox label::before,
+.radio label::before,
 .form-control {
   outline-width: 0;
   transition:
     outline-width 0.2s ease,
     border-color 0.2s ease;
 }
-.checkbox label {
+.checkbox label,
+.radio label {
   transition: color 0.3s ease;
 }
-.checkbox:hover label::before,
-.form-control:hover {
+input[type="checkbox"]:not(:disabled):hover + label::before,
+input[type="radio"]:not(:disabled):hover + label::before,
+.form-control:not(:disabled):not(.disabled):hover {
   outline: 0.125em solid var(--mcmodder-color-accent-transparent1) !important;
   border-color: var(--mcmodder-color-accent);
 }
-.checkbox:hover label {
+input[type="checkbox"]:not(:disabled):hover + label,
+input[type="radio"]:not(:disabled):hover + label {
   color: var(--mcmodder-color-accent-dark2);
 }
-.form-control:focus,
+.form-control:not(:disabled):not(.disabled):focus,
 .mcmodder-slider-tap.focus {
   border-color: var(--mcmodder-color-accent);
   box-shadow: 0 0 0 0.2em var(--mcmodder-color-accent-transparent2);
@@ -1422,6 +1431,7 @@ body .edui-default .edui-toolbar .edui-for-mcmodderupload.mcmodder-edui-uploadin
   border-color: var(--mcmodder-color-primary);
 }
 .checkbox label::after,
+.radio label::after,
 .common-center .right .tab-content li.tab-li .tips,
 .dropdown-item,
 .message-menu li a.active,

@@ -1,5 +1,5 @@
 <template>
-  <label :id="id" class="form-control mcmodder-input-color" style="">
+  <label :id="id" class="form-control mcmodder-input-color" :class="{ disabled }">
     <input
       :id="id"
       ref="inputRef"
@@ -7,6 +7,7 @@
       class="mcmodder-input-color-input"
       :placeholder="title + '..'"
       :aria-label="title"
+      :disabled="disabled"
       @change="onChange"
     />
     <div

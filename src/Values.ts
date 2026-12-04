@@ -49,7 +49,17 @@ export class Values {
     sprite: "https://i.mcmod.cn/editor/upload/20241019/1729313235_179043_fNWH.png",
     cake: "https://i.mcmod.cn/editor/upload/20250802/1754100170_179043_DWqe.png",
     candle: "https://i.mcmod.cn/editor/upload/20250802/1754100652_179043_shqU.png",
-    bg: "https://s21.ax1x.com/2025/01/05/pE9Avh4.jpg",
+    bg: [
+      "https://s21.ax1x.com/2025/01/05/pE9Avh4.jpg",
+      "https://s41.ax1x.com/2026/11/27/pnXRkwV.jpg",
+      "https://s41.ax1x.com/2026/11/27/pnXRAoT.jpg",
+      "https://s41.ax1x.com/2026/11/27/pnXRVFU.jpg",
+      "https://s41.ax1x.com/2026/11/27/pnXReW4.jpg",
+      "https://s41.ax1x.com/2026/11/27/pnXRul9.png",
+      "https://s41.ax1x.com/2026/12/03/pnxAOWq.png",
+      "https://s41.ax1x.com/2026/12/03/pnxALYn.png",
+      "https://s41.ax1x.com/2026/12/03/pnxAjS0.png",
+    ],
     mcmod: {
       js: {
         bootstrap: "/static/public/js/bootstrap.min.js",
@@ -90,7 +100,14 @@ export class Values {
       turndown: "https://cdnjs.cloudflare.com/ajax/libs/turndown/7.2.1/turndown.min.js",
     },
     nightMode: {
-      bg: "https://s41.ax1x.com/2026/05/13/peXw6Sg.png",
+      bg: [
+        "https://s41.ax1x.com/2026/05/13/peXw6Sg.png",
+        "https://s41.ax1x.com/2026/11/18/pnH0uQJ.png",
+        "https://s41.ax1x.com/2026/11/27/pnXRFe0.jpg",
+        "https://s41.ax1x.com/2026/11/27/pnXRZYF.jpg",
+        "https://s41.ax1x.com/2026/11/27/pnXRnSJ.png",
+        "https://s41.ax1x.com/2026/12/03/pnxAqFs.png",
+      ],
       imagesNone: "https://i.mcmod.cn/editor/upload/20241213/1734019784_179043_sDxX.jpg",
     },
     font: {
@@ -493,19 +510,19 @@ export class Values {
   } as const;
 
   static readonly editActionTypes = [
-    { type: "1", id: "class-add", name: "模组添加" },
-    { type: "1", id: "class-edit", name: "模组编辑" },
-    { type: "2", id: "version-add", name: "日志添加" },
-    { type: "2", id: "version-edit", name: "日志编辑" },
-    { type: "3", id: "item-add", name: "资料添加" },
-    { type: "3", id: "item-edit", name: "资料编辑" },
-    { type: "4", id: "tab-add", name: "合成表添加" },
-    { type: "4", id: "tab-edit", name: "合成表编辑" },
-    { type: "4", id: "tab-delete", name: "合成表删除" }, // 合成表是唯一可删除的类型
-    { type: "5", id: "post-add", name: "教程添加" },
-    { type: "5", id: "post-edit", name: "教程编辑" },
-    { type: "8", id: "author-add", name: "作者添加" }, // 一般不会出现，作者通常随模组收录而自动添加，站内此入口也是隐藏的
-    { type: "8", id: "author-edit", name: "作者编辑" },
+    { type: "1", id: "class_add", name: "模组添加" },
+    { type: "1", id: "class_edit", name: "模组编辑" },
+    { type: "2", id: "version_add", name: "日志添加" },
+    { type: "2", id: "version_edit", name: "日志编辑" },
+    { type: "3", id: "item_add", name: "资料添加" },
+    { type: "3", id: "item_edit", name: "资料编辑" },
+    { type: "4", id: "tab_add", name: "合成表添加" },
+    { type: "4", id: "tab_edit", name: "合成表编辑" },
+    { type: "4", id: "tab_delete", name: "合成表删除" }, // 合成表是唯一可删除的类型
+    { type: "5", id: "post_add", name: "教程添加" },
+    { type: "5", id: "post_edit", name: "教程编辑" },
+    { type: "8", id: "author_add", name: "作者添加" }, // 一般不会出现，作者通常随模组收录而自动添加，站内此入口也是隐藏的
+    { type: "8", id: "author_edit", name: "作者编辑" },
   ] as const satisfies {
     type: keyof typeof Values.editTypes;
     id: string;
@@ -1305,6 +1322,29 @@ export class Values {
   static readonly postCopyrightIDMap = arrayToMap(this.postCopyrights, "id");
 
   static readonly reversedModStatusMap = reverseMap(this.modStatusMap);
+
+  static readonly nativeAttitudes = [
+    { type: "up", name: "勤勉", iconClass: "fa-thumbs-up", category: "positive" },
+    { type: "grintears", name: "欢乐", iconClass: "fa-grin-tears", category: "positive" },
+    { type: "heart", name: "有爱", iconClass: "fa-heart", category: "positive" },
+    { type: "flushed", name: "震惊", iconClass: "fa-flushed", category: "positive" },
+    { type: "cry", name: "大哭", iconClass: "fa-sad-cry", category: "neutral" },
+    { type: "meh", name: "无语", iconClass: "fa-meh", category: "neutral" },
+    { type: "down", name: "怠惰", iconClass: "fa-thumbs-down", category: "negative" },
+    { type: "lemon", name: "酸酸", iconClass: "fa-lemon", category: "neutral" },
+    { type: "horsehead", name: "疑问", iconClass: "fa-horse-head", category: "negative" },
+    { type: "heartbroken", name: "心碎", iconClass: "fa-heart-broken", category: "neutral" },
+    { type: "angry", name: "安格瑞", iconClass: "fa-angry", category: "negative" },
+    { type: "tired", name: "难受", iconClass: "fa-tired", category: "neutral" },
+    { type: "snowflake", name: "雪飘风萧", iconClass: "fa-snowflake", category: "neutral" },
+    { type: "handshake", name: "握爪", iconClass: "fa-handshake", category: "positive" },
+  ] as const satisfies Attitude[];
+
+  static readonly nativeAttitudeIconMap = arrayToMap(this.nativeAttitudes, "iconClass");
+
+  static readonly nativeAttitudeNameMap = arrayToMap(this.nativeAttitudes, "name");
+
+  static readonly nativeAttitudeTypeMap = arrayToMap(this.nativeAttitudes, "type");
 
   static readonly searchOption = [
     { reg: /^添加模组/, label: "添加模组", exclude: "中的" },

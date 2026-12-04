@@ -88,7 +88,6 @@
         <tr class="mcmodder-table-margin-bottom" :style="{ height: endSpacerSize + 'px' }" />
       </tbody>
     </table>
-    <ContextMenu ref="contextMenu" />
   </div>
 </template>
 
@@ -132,7 +131,7 @@ import {
 import { useWindowScroller } from "vue-virtual-scroller/composables/useWindowScroller";
 import { TableUtils } from "../../../table/Table.ts";
 import { Utils } from "../../../Utils.ts";
-import ContextMenu from "../ContextMenu.vue";
+import { ContextMenuPopoverController } from "../../../widget/popover/ContextMenuPopoverController.ts";
 import { McmodderEditableTable } from "../../../table/EditableTable.ts";
 import { Command } from "../../../table/command/Command.ts";
 import { EditCommand } from "../../../table/command/EditCommand.ts";
@@ -158,6 +157,8 @@ const showTable = ref(true);
 const showLoadingOverlay = ref(true);
 /** 加载遮罩是否已进入淡出态（`completeLoading` 置 true，用于过渡动画） */
 const classLoadingOverlayFaded = ref(false);
+/** 加载态的持有计数：>0 时 `completeLoading` 不会真的收起遮罩（见 `holdLoading`） */
+let loadingHolds = 0;
 
 /** 组件根节点（`mcmodder-table-container`） */
 const root = useTemplateRef<HTMLDivElement>("root");
@@ -218,7 +219,22 @@ let resizeObserver: ResizeObserver | undefined;
 
 // === EDITABLE TABLE === //
 
-const contextMenu = useTemplateRef("contextMenu");
+/** 右键菜单条目（按注册顺序；右键时由控制器动态读取） */
+const contextMenuItems: ContextMenuItemOption[] = [];
+
+/**
+ * 注册一个右键菜单项（仅追加，不立即显示，显示与否由每次右键时的 `displayRule` 决定）。
+ *
+ * 供本组件与宿主（如 `ItemJsonFrame`）在初始化阶段追加条目。
+ *
+ * @param option 菜单项：`key` 标识、`text` 为 HTML 文案、`shortcut` 为可选快捷键，
+ *               `displayRule` 决定是否显示，`callback` 为点击回调（收到原右键事件）。
+ * @returns `{ addContextMenuItem }`，支持链式注册多个条目。
+ */
+function addContextMenuItem(option: ContextMenuItemOption) {
+  contextMenuItems.push(option);
+  return { addContextMenuItem };
+}
 
 /** 是否处于可编辑模式：由 `editConfigsInitializer` 是否有值决定（未传 `editConfigs` 时整表只读） */
 const editable = ref(false);
@@ -261,6 +277,61 @@ Object.entries(props.columnOptions).forEach(([key, value]) => {
 const columnOptions = columnOptionsConstructor as ColumnOptions<T>;
 
 /**
+ * 文档级 keydown → 撤销/重做/保存/全选/复制等快捷键分发，以及 Shift 按下进入连续多选模式。
+ * 用命名引用而非匿名函数，卸载时才能 `off` 掉，否则整个组件作用域（含全表数据）会被
+ * `document.body` 的事件链表一直持有。
+ */
+function onBodyKeydown(e: JQueryKeyEventObject) {
+  // 撤销 Ctrl+Z
+  if (Utils.isKeyMatch(McmodderEditableTable.undoKey, e) && !e.shiftKey) {
+    e.preventDefault();
+    undo();
+  }
+
+  // 重做 Ctrl+Y (Ctrl+Shift+Z)
+  else if (
+    Utils.isKeyMatch(McmodderEditableTable.redoKey, e) ||
+    Utils.isKeyMatch(McmodderEditableTable.redoKey2, e)
+  ) {
+    e.preventDefault();
+    redo();
+  }
+
+  // 保存 Ctrl+S
+  else if (Utils.isKeyMatch(McmodderEditableTable.saveKey, e)) {
+    e.preventDefault();
+    saveAll();
+  }
+
+  // 全选 Ctrl+A
+  else if (Utils.isKeyMatch(McmodderEditableTable.selectAllKey, e)) {
+    e.preventDefault();
+    selectAll(!e.shiftKey);
+  }
+
+  // 复制 Ctrl+C
+  else if (Utils.isKeyMatch(McmodderEditableTable.copyKey, e)) {
+    e.preventDefault();
+    copyRow(getSelection());
+  }
+
+  // 选中行
+  else if (e.key === "Shift") {
+    if (editable.value) {
+      isShiftKeyPressed.value = true;
+      if (hoveringIndex.value !== null) {
+        switchSelectState(hoveringIndex.value);
+      }
+    }
+  }
+}
+
+/** 文档级 keyup → Shift 抬起清除多选标记（同 `onBodyKeydown`，需在卸载时解绑） */
+function onBodyKeyup(e: JQueryKeyEventObject) {
+  if (e.key === "Shift") isShiftKeyPressed.value = false;
+}
+
+/**
  * 绑定全局事件（挂载时调用一次）：
  * - 文档 keydown → 撤销/重做/保存/全选/复制等快捷键分发，以及 Shift 按下进入连续多选模式；
  * - 文档 keyup → Shift 抬起清除多选标记；
@@ -270,54 +341,16 @@ const columnOptions = columnOptionsConstructor as ColumnOptions<T>;
 function bindEvents() {
   refreshAll();
 
-  $(document.body)
-    .keydown((e) => {
-      // 撤销 Ctrl+Z
-      if (Utils.isKeyMatch(McmodderEditableTable.undoKey, e) && !e.shiftKey) {
-        e.preventDefault();
-        undo();
-      }
+  $(document.body).on("keydown", onBodyKeydown).on("keyup", onBodyKeyup);
+}
 
-      // 重做 Ctrl+Y (Ctrl+Shift+Z)
-      else if (
-        Utils.isKeyMatch(McmodderEditableTable.redoKey, e) ||
-        Utils.isKeyMatch(McmodderEditableTable.redoKey2, e)
-      ) {
-        e.preventDefault();
-        redo();
-      }
-
-      // 保存 Ctrl+S
-      else if (Utils.isKeyMatch(McmodderEditableTable.saveKey, e)) {
-        e.preventDefault();
-        saveAll();
-      }
-
-      // 全选 Ctrl+A
-      else if (Utils.isKeyMatch(McmodderEditableTable.selectAllKey, e)) {
-        e.preventDefault();
-        selectAll(!e.shiftKey);
-      }
-
-      // 复制 Ctrl+C
-      else if (Utils.isKeyMatch(McmodderEditableTable.copyKey, e)) {
-        e.preventDefault();
-        copyRow(getSelection());
-      }
-
-      // 选中行
-      else if (e.key === "Shift") {
-        if (editable.value) {
-          isShiftKeyPressed.value = true;
-          if (hoveringIndex.value !== null) {
-            switchSelectState(hoveringIndex.value);
-          }
-        }
-      }
-    })
-    .keyup((e) => {
-      if (e.key === "Shift") isShiftKeyPressed.value = false;
-    });
+/**
+ * 清空编辑历史。数据被整体替换（`setAllData`/`empty`）后，历史命令里深拷贝的旧行
+ * （尤其是整份 Base64 图标）不应继续滞留，否则反复「删文件 → 读另一个大文件」会累积内存。
+ */
+function clearEditHistory() {
+  history.length = 0;
+  historyStage = 0;
 }
 
 /**
@@ -428,8 +461,13 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  // 必须解开 document.body 上的快捷键监听：jQuery 事件表会一直持有回调闭包
+  //（进而持有整个组件作用域与 `currentData` 中的全表数据）
+  $(document.body).off("keydown", onBodyKeydown).off("keyup", onBodyKeyup);
   resizeObserver?.disconnect();
   if (tooltipTimer !== undefined) clearTimeout(tooltipTimer);
+  clearEditHistory();
+  clipboard = [];
 });
 
 /** 取全表数据：把每行包装解包回 `content`，返回 `T[]`（父组件读取/导出用） */
@@ -560,11 +598,13 @@ function refreshAll() {
   });
 }
 
-/** 清空全表数据（并复位选中计数 / 未保存标记），随后刷新 */
+/** 清空全表数据（并复位选中计数 / 未保存标记 / 编辑历史），随后刷新 */
 function empty() {
   currentData.value = [];
   selectedRowCount.value = 0;
   unsaved.value = false;
+  // 旧数据被整体丢弃后，历史命令里深拷贝的旧行不应再让它们滞留
+  clearEditHistory();
   refreshAll();
 }
 
@@ -578,8 +618,27 @@ function showLoading() {
   loadingProgress.value!.setProgress(0);
 }
 
+/**
+ * 持有加载态（引用计数）：每个 `holdLoading` 必须配对一次 `releaseLoading`。
+ *
+ * 用于「一段耗时操作内部还会触发 `refreshAll` / `empty`」的场景 —— 这些内部动作会调用
+ * {@link completeLoading}，计数未归零时不会真的收起遮罩，避免外层操作还在进行、遮罩先消失。
+ */
+function holdLoading() {
+  loadingHolds++;
+  showLoading();
+}
+
+/** 释放一次加载态持有；计数归零时才真正结束加载 */
+function releaseLoading() {
+  if (loadingHolds > 0) loadingHolds--;
+  if (loadingHolds === 0) completeLoading();
+}
+
 /** 结束加载：进度条拉满、标记淡出，800ms 后（若期间未再次加载）隐藏遮罩 */
 function completeLoading() {
+  // 仍有人持有加载态（如保存过程包住了表格内部的刷新）时不要提前收起遮罩
+  if (loadingHolds > 0) return;
   if (!isLoading.value) return;
   loadingProgress.value!.setProgressToMax();
   isLoading.value = false;
@@ -847,6 +906,11 @@ function saveAll() {
   unsaved.value = false;
 }
 
+/** 重新标记为「有未保存改动」：落盘失败后用它恢复标记，让用户可以重试 */
+function markUnsaved() {
+  unsaved.value = true;
+}
+
 /**
  * 设置单行选中态（并维护 `selectedRowCount` 计数）。直接改 `content` 的浅层包装对象，
  * 随后 `triggerRef` 强制视图更新（因 `currentData` 是 shallowRef）。
@@ -1065,62 +1129,75 @@ function isCopyboardEmpty() {
 
 /** 装配右键菜单：每个条目通过 `displayRule` 决定是否显示，回调统一走 `execute` 入历史栈 */
 function initContextMenu() {
-  contextMenu
-    .value!.addItem({
-      key: "newRow",
-      text: "新建行",
-      displayRule: (_e) => editable.value && !currentData.value.length,
-      callback: (_e) => execute(new InsertRowCommand(ctx, 0)),
-    })
-    .addItem({
+  addContextMenuItem({
+    key: "newRow",
+    text: "新建行",
+    displayRule: (_e) => !isLoading.value && editable.value && !currentData.value.length,
+    callback: (_e) => execute(new InsertRowCommand(ctx, 0)),
+  })
+    .addContextMenuItem({
       key: "insertRowUpper",
       text: "在此行上方插入行",
-      displayRule: (_e) => editable.value && isPointerOnAnyRow(),
+      displayRule: (_e) => !isLoading.value && editable.value && isPointerOnAnyRow(),
       callback: (e) => execute(new InsertRowCommand(ctx, getElementIndex(e?.target))),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "insertRowLower",
       text: "在此行下方插入行",
-      displayRule: (_e) => editable.value && isPointerOnAnyRow(),
+      displayRule: (_e) => !isLoading.value && editable.value && isPointerOnAnyRow(),
       callback: (e) => execute(new InsertRowCommand(ctx, getElementIndex(e?.target) + 1)),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "copyRow",
       text: "复制行",
-      displayRule: (_e) => editable.value && isPointerOnAnyRow(),
+      displayRule: (_e) => !isLoading.value && editable.value && isPointerOnAnyRow(),
       callback: (e) => copyRow([getElementIndex(e.target)]),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "copyMultipleRow",
       text: "复制所有选中行",
       shortcut: McmodderEditableTable.copyKey,
-      displayRule: (_e) => editable.value && hasSelection(),
+      displayRule: (_e) => !isLoading.value && editable.value && hasSelection(),
       callback: (_e) => copyRow(getSelection()),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "pasteRowUpper",
       text: "粘贴在其上方",
-      displayRule: (_e) => editable.value && isPointerOnAnyRow() && !isCopyboardEmpty(),
+      displayRule: (_e) =>
+        !isLoading.value && editable.value && isPointerOnAnyRow() && !isCopyboardEmpty(),
       callback: (e) => execute(new PasteCommand(ctx, getElementIndex(e?.target))),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "pasteRowLower",
       text: "粘贴在其下方",
-      displayRule: (_e) => editable.value && isPointerOnAnyRow() && !isCopyboardEmpty(),
+      displayRule: (_e) =>
+        !isLoading.value && editable.value && isPointerOnAnyRow() && !isCopyboardEmpty(),
       callback: (e) => execute(new PasteCommand(ctx, getElementIndex(e?.target) + 1)),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "deleteRow",
       text: "删除该行",
-      displayRule: (_e) => editable.value && isPointerOnAnyRow(),
+      displayRule: (_e) => !isLoading.value && editable.value && isPointerOnAnyRow(),
       callback: (e) => execute(new DeleteRowCommand(ctx, getElementIndex(e?.target))),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "deleteMultipleRow",
       text: "删除所有选中行",
-      displayRule: (_e) => editable.value && hasSelection(),
+      displayRule: (_e) => !isLoading.value && editable.value && hasSelection(),
       callback: (_e) => execute(new DeleteMultipleRowCommand(ctx, getSelection())),
     });
+
+  // 每次右键重新生成选项：条目可能被宿主追加，位置也取决于本次事件
+  ContextMenuPopoverController.instance.addDynamic(root.value!, (_element, event) => {
+    const pointerEvent = event as PointerEvent;
+    return {
+      type: "contextMenu",
+      options: contextMenuItems,
+      x: pointerEvent.clientX,
+      y: pointerEvent.clientY,
+      event: pointerEvent,
+    };
+  });
 }
 
 /** 组件事件：`edit` 单元格改动、`refresh` 刷新（均无参数，仅供父组件感知时机） */
@@ -1151,6 +1228,8 @@ defineExpose({
   empty,
   showLoading,
   completeLoading,
+  holdLoading,
+  releaseLoading,
   show,
   hide,
   switchDisplayState,
@@ -1161,11 +1240,13 @@ defineExpose({
   getEditorRowData,
   getSelection,
   saveAll,
+  markUnsaved,
+  isLoading,
   loadingProgress,
   unsaved,
   root: root.value!,
   ctx,
-  contextMenu,
+  addContextMenuItem,
   selectedRowCount,
 });
 </script>

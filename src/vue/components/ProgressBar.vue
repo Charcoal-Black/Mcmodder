@@ -1,5 +1,5 @@
 <template>
-  <div class="mcmodder-progress" :class="{ hidden: isVisible }">
+  <div class="mcmodder-progress" :class="{ hidden: !isVisible }">
     <div class="mcmodder-progress-bar" :style="{ width: cssBarWidth }" />
     <div class="mcmodder-progress-per" v-text="htmlPerContent" />
   </div>

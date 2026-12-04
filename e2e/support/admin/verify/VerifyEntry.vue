@@ -175,7 +175,7 @@
       </li>
     </ul>
   </div>
-  <template v-if="edition.action === 'class-add'"
+  <template v-if="edition.action === 'class_add'"
     >下一个模组 ID 为：<span class="text-danger">{{
       McmodRepository.getNewestClass().id + 1
     }}</span></template
@@ -224,7 +224,7 @@
       </tr>
     </thead>
     <tbody>
-      <tr v-if="edition.action === 'item-add'">
+      <tr v-if="edition.action === 'item_add'">
         <td>来自模组</td>
         <td style="vertical-align: top !important; overflow: hidden">
           <a :href="Utils.getClassURL(edition.classID)" target="_blank">{{
@@ -305,6 +305,7 @@ import type { AuthorEdition } from "./author/schema.ts";
 import type { VersionEdition } from "./version/schema.ts";
 import type { PostEdition } from "./post/schema.ts";
 import VerifyCell from "./VerifyCell.vue";
+import { ensureArray } from "../../../../src/CollectionUtils.ts";
 
 interface Props {
   user: User;
@@ -338,8 +339,8 @@ function isAuthorEdition(value: Edition): value is AuthorEdition {
   return Values.editActionIDMap[value.action].type === "8";
 }
 
-const isAdd = computed(() => edition.action.endsWith("-add"));
-const isModify = computed(() => edition.action.endsWith("-edit"));
+const isAdd = computed(() => edition.action.endsWith("_add"));
+const isModify = computed(() => edition.action.endsWith("_edit"));
 
 function fullName(clazz: McmodClass) {
   const { name, ename, sname } = clazz;
@@ -489,7 +490,7 @@ const diff = computed(() => {
       )
         return;
       const groups = Utils.getKeyValueOfObject(TabVerifyFieldGroups, field) ?? field;
-      (Array.isArray(groups) ? groups : [groups])?.forEach((group) => {
+      ensureArray(groups)?.forEach((group) => {
         result.add(group);
       });
     });

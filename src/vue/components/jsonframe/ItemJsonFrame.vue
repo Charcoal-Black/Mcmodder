@@ -152,6 +152,9 @@ import GenericTable from "../table/GenericTable.vue";
 import Pagination from "../Pagination.vue";
 import type { JsonFrameProps } from "../../../types/props";
 import { ItemIDBRepository } from "../../../jsonframe/repository/ItemIDBRepository.ts";
+import { SubmitRequestQueue } from "../../../requestqueue/SubmitRequestQueue.ts";
+import { McmodderConsole } from "../../../widget/logger/Console.ts";
+import { ensureArray } from "../../../CollectionUtils.ts";
 
 const props = withDefaults(
   defineProps<
@@ -271,6 +274,16 @@ const editConfigs = {
 } satisfies EditOptionsInitializer<Item>;
 
 const jsonApplicationColumnOptions = {
+  rate: [
+    "评分",
+    (data) => {
+      if (data.value < 1) {
+        return `<span class="text-muted">-</span>`;
+      }
+      return `<a class="text-success" data-toggle="tooltip" data-html="true" data-original-title="${data.text}">+${data.value}</a>`;
+    },
+  ],
+  time: ["创建时间", TableUtils.DISPLAYRULE_TIME_MILLISEC],
   user: ["发表者", TableUtils.DISPLAYRULE_LINK_CENTER_WITH_NAME],
   pid: [
     "所属楼层编号",
@@ -300,6 +313,7 @@ const maxPage = ref(1);
 
 let inferRequestQueue: InferItemListRequestQueue | undefined;
 let detailedRequestQueue: DetailedItemListRequestQueue | undefined;
+let submitRequestQueue: SubmitRequestQueue | undefined;
 
 // 与另一个RequestQueue区分开，这个专用于处理用户手动发起的数据同步请求，只适用于小规模数据
 const manualRequestQueue = new DetailedItemListRequestQueue(props.parent, "manualRequestQueue");
@@ -319,9 +333,17 @@ onMounted(() => {
     750,
     logger.value!,
   );
+  submitRequestQueue = new SubmitRequestQueue(
+    props.parent,
+    "submitRequestQueue",
+    1,
+    2000,
+    new McmodderConsole(),
+  );
 
   InputListPopoverController.instance.add(typeInput.value!, {
     type: "inputList",
+    zIndex: 1001,
     suggestionManager: {
       onInitSuggestion: () => {
         const classID = Number(idInput.value!.value);
@@ -341,6 +363,7 @@ onMounted(() => {
               }</span> ${Utils.escapeHTML(entry.typeID)} - ${Utils.escapeHTML(entry.text)}</span>`,
               value: entry.typeID.toString(),
               noEscape: true,
+              isHtml: true,
             });
           }
         });
@@ -352,7 +375,7 @@ onMounted(() => {
   const frame = jsonFrame.value!;
   const table = frame!.table!;
   table
-    .contextMenu!.addItem({
+    .addContextMenuItem({
       key: "syncRow",
       text: "从百科同步此行数据",
       displayRule: (e) => {
@@ -361,27 +384,57 @@ onMounted(() => {
           index >= 0 &&
           table.getEditorData(index, "id") &&
           props.parent.currentUID &&
-          manualRequestQueue.isIdle
+          manualRequestQueue.isIdle &&
+          !table.isLoading
         );
       },
       callback: (e) => preSyncRow(table.getElementIndex(e.target)),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "syncMultipleRow",
       text: "从百科同步所有选中行数据",
       displayRule: (_e) => {
-        return !!(table.selectedRowCount && props.parent.currentUID && manualRequestQueue.isIdle);
+        return !!(
+          table.selectedRowCount > 1 &&
+          props.parent.currentUID &&
+          manualRequestQueue.isIdle &&
+          !table.isLoading
+        );
       },
       callback: (_e) => preSyncRow(table.getSelection()),
     })
-    .addItem({
+    .addContextMenuItem({
       key: "manualSubmitRow",
-      text: "提交此行数据至百科",
+      text: "提交此行数据至百科（打开编辑页）",
       displayRule: (e) => {
         const index = table.getElementIndex(e.target);
-        return !!(index >= 0 && props.parent.currentUID);
+        return !!(index >= 0 && props.parent.currentUID && !table.isLoading);
       },
       callback: (e) => preManualSubmitRow(table.getElementIndex(e.target)),
+    })
+    .addContextMenuItem({
+      key: "autoSubmitRow",
+      text: "提交此行数据至百科（不打开编辑页）",
+      classList: "text-danger",
+      displayRule: (e) => {
+        const index = table.getElementIndex(e.target);
+        return !!(index >= 0 && props.parent.currentUID && !table.isLoading);
+      },
+      callback: (e) => autoSubmitRow(table.getElementIndex(e.target)),
+    })
+    .addContextMenuItem({
+      key: "autoSubmitMultipleRow",
+      text: "提交所有选中行数据至百科（不打开编辑页）",
+      classList: "text-danger",
+      displayRule: (_e) => {
+        return !!(
+          table.selectedRowCount > 1 &&
+          props.parent.currentUID &&
+          submitRequestQueue?.isIdle &&
+          !table.isLoading
+        );
+      },
+      callback: (_e) => autoSubmitRow(table.getSelection()),
     });
 
   jsonFrame.value!.addTool(
@@ -406,7 +459,7 @@ onMounted(() => {
     "submitedit",
     "提交所有改动至百科",
     () => !!(frame.activeFileName && table.unsaved),
-    () => frame.submitEdit(),
+    () => onSubmitEdit(),
     true,
   );
 });
@@ -475,25 +528,23 @@ function idbRepo() {
 function parseText(text: string) {
   let success = 0,
     fail = 0,
-    save: Item[] = [];
-  const entries = text.split("\n");
-  entries.forEach((item) => {
-    item = item.trim();
-    if (!item) return;
+    skip = 0;
+  const save: Item[] = [];
+  for (const line of text.split("\n")) {
+    const entry = line.trim();
+    if (!entry) continue;
     try {
-      const data = JSON.parse(item) as UnpurifiedItem;
-      if (data.hasOwnProperty("maxStacksSize")) {
-        data.maxStackSize = data.maxStacksSize;
-        delete data.maxStacksSize;
+      const data = JSON.parse(entry) as UnpurifiedItem;
+      if (data.kind && data.kind !== "item") {
+        // MAEx 的合并文件：实体/效果/流体的行不属于物品
+        skip++;
+        continue;
       }
-      if (data.hasOwnProperty("CreativeTabName")) {
-        data.creativeTabName = data.CreativeTabName;
-        delete data.CreativeTabName;
-      }
-      data.smallIcon = Utils.appendBase64ImgPrefix(data.smallIcon);
-      data.largeIcon = Utils.appendBase64ImgPrefix(data.largeIcon);
+      const item = Utils.normalizeExportedItem(data);
+      item.smallIcon = Utils.appendBase64ImgPrefix(item.smallIcon);
+      item.largeIcon = Utils.appendBase64ImgPrefix(item.largeIcon);
       success++;
-      save.push(data);
+      save.push(item);
     } catch (err) {
       if (!fail) {
         // 只输出第一条错误信息，要不然卡死了 >_<
@@ -501,10 +552,11 @@ function parseText(text: string) {
       }
       fail++;
     }
-  });
+  }
   return {
     success: success,
     fail: fail,
+    skip: skip,
     result: save,
   };
 }
@@ -884,7 +936,7 @@ async function performClassSearch(classID: number, typeID: number) {
   logger.value!.success(
     `成功加载全部 ${maxNumber.toLocaleString()} 中的 ${itemList.length.toLocaleString()} 个物品资料，并保存于 ${fileName}。`,
   );
-  await jsonFrame.value!.appRepository.write(fileName, itemList);
+  await jsonFrame.value!.writeWithLoading(fileName, itemList);
   await jsonFrame.value!.updateSelection();
 }
 
@@ -915,8 +967,28 @@ async function getJSONFromURL(url: string, ctx: TableContext<ItemJsonFrameApplic
     infoCopied.find("ignore_js_op").replaceWith("[JSON]");
     const avatar = json.parents(".plhin").find(".avatar a");
     const pid = Number(infoFrame.find(".t_f").first().attr("id")?.slice(12)); // postmessage_xxxxx
+    const timeNode = infoFrame.parents("tbody").first().find(".authi em");
+    const rateTable = infoFrame.parent().find(".ratl_l");
+    const rate = { value: 0, text: [] as string[] };
+    rateTable.find("tr").each((_, tr) => {
+      const tds = $(tr).children("td");
+      const uid = Number(tds.eq(0).find("a").eq(1).attr("href")?.split("&uid=")[1]);
+      const xi = tds[1].textContent?.trim();
+      const xg = tds[2].textContent?.trim() ?? "";
+      if (uid === 2 && xi?.startsWith("+")) {
+        rate.value += Number(xi.slice(2).trim());
+        rate.text.push(xg);
+      }
+    });
     if (isNaN(pid)) return;
     ctx.appendData({
+      rate: {
+        value: rate.value,
+        text: rate.text.join("<br>"),
+      },
+      time: Utils.parseUTC8Time(
+        timeNode.children("span").attr("title") ?? timeNode.text().replace("发表于 ", ""),
+      ),
       user: `${Utils.abstractLastFromURL(avatar.attr("href"), "center")},${avatar.children().attr("alt")}`,
       pid: pid,
       name: json.find("a").text(),
@@ -931,7 +1003,7 @@ async function getJSONFromURL(url: string, ctx: TableContext<ItemJsonFrameApplic
   Utils.updateAllTooltip();
 
   // 读取尾页页码
-  const newMaxPage = Number(doc.find(".last").first().text().slice(4));
+  const newMaxPage = Number(doc.find(".pg label span").first().text().slice(3, -2).trim());
   if (Number.isFinite(newMaxPage)) {
     maxPage.value = newMaxPage;
   }
@@ -971,32 +1043,39 @@ async function syncRow(selection: TableRowSelection) {
   jsonFrame.value!.table!.execute(batch);
 }
 
+async function inquireClassID() {
+  let modID = null;
+  await swal.fire({
+    html: `
+    请输入目标模组的百科内数字 ID...
+    <input class="form-control" id="jsonframe-submit-classid" value="${Number(jsonFrame.value!.activeFileName.split("-")[0]) || ""}">
+  `,
+    showCancelButton: true,
+    confirmButtonText: "提交",
+    cancelButtonText: "取消",
+    preConfirm: () => {
+      const input = Number($("#jsonframe-submit-classid").val());
+      if (!Number.isInteger(input) || input < 1) {
+        Utils.commonMsg("请输入一个合法的数值~", true);
+        return false;
+      }
+      modID = input;
+      return true;
+    },
+  });
+  return modID as number | null;
+}
+
 async function preManualSubmitRow(index: number) {
   const data = jsonFrame.value!.table!.getData(index);
   if (data.id) {
     manualSubmitRow(`${props.parent.hostname}/item/edit/${data.id}/`, index);
     return;
   }
-  let modID = data.classID || Number(jsonFrame.value!.activeFileName.split("-")[0]);
-  if (!modID)
-    await swal.fire({
-      html: `
-      请输入目标模组的百科内数字 ID...
-      <input class="form-control" id="jsonframe-submit-classid">
-    `,
-      showCancelButton: true,
-      confirmButtonText: "提交",
-      cancelButtonText: "取消",
-      preConfirm: () => {
-        const input = Number($("#jsonframe-submit-classid").val());
-        if (isNaN(input) || !input) {
-          Utils.commonMsg("请输入一个合法的数值~", true);
-          return false;
-        }
-        modID = input;
-        return true;
-      },
-    });
+  let modID = data.classID || null;
+  if (!modID) {
+    modID = await inquireClassID();
+  }
   if (modID) {
     manualSubmitRow(`${props.parent.hostname}/item/add/${modID}/`, index);
   }
@@ -1008,15 +1087,50 @@ function manualSubmitRow(url: string, index: number) {
   GM_openInTab(`${url}?i=${interactID}`);
 }
 
-async function submitRow(selection: number | number[]) {
-  if (!(selection instanceof Array)) selection = [selection];
-  const length = selection.length;
-  const itemList = new Array(length);
-  for (const i in selection) {
-    itemList[i] = Utils.simpleDeepCopy(jsonFrame.value!.table!.getData(selection[i]));
+async function onSubmitEdit() {
+  if (!props.parent.currentUID) {
+    Utils.commonMsg("请先登录~", false);
+    return;
   }
-  // await this.manualSubmitQueue.run(itemList);
-  Utils.commonMsg("所有改动均已提交~");
+  const lv: number = configs.value.getProfile("lv");
+  const permission: Permission = configs.value.getProfile("permission");
+  if (lv < 5 && !(permission === "editor" || permission >= "admin")) {
+    Utils.commonMsg(
+      "当前提交编辑需要验证码，暂无法使用此功能~（免验证码条件：用户主站等级≥Lv.5 或 已是任意模组编辑员或拥有更高权限）",
+      false,
+    );
+    return;
+  }
+  const editedRows =
+    jsonFrame.value?.table
+      ?.getAllRowData()
+      .filter((row) => row.edited && Object.keys(row.edited).length > 0) ?? [];
+  if (editedRows.length < 1) {
+    Utils.commonMsg("没有被编辑过的行...", false);
+  }
+  Utils.commonMsg("开始自动提交...");
+  autoSubmitRow(editedRows.map((_row, index) => index));
+}
+
+async function autoSubmitRow(selection: Arrayable<number>) {
+  selection = ensureArray(selection);
+  const items = selection.map((index) =>
+    Utils.simpleDeepCopy(jsonFrame.value!.table!.getData(selection[index])),
+  );
+  let defaultClassID = null;
+  if (items.some((item) => !item.classID)) {
+    defaultClassID = await inquireClassID();
+    if (defaultClassID === null) return;
+  }
+  await submitRequestQueue?.runTasks(
+    items.map((item) => ({
+      config: Utils.createEditRequest(Utils.itemToEditorData(item, defaultClassID)),
+    })),
+  );
+  Utils.commonMsg(
+    "所有改动均已提交，当前此功能尚不稳定，建议逐一手动检查提交的内容是否正确！",
+    false,
+  );
 }
 
 async function getJSONByPage(page: number, table: TableContext<ItemJsonFrameApplication>) {
@@ -1024,17 +1138,25 @@ async function getJSONByPage(page: number, table: TableContext<ItemJsonFrameAppl
 }
 
 async function downloadAndImportFile(url: string) {
-  // TODO: 修复 UTF-8 => ISO-8859-1 乱码问题
-  let resp = await props.parent.web.createRequest({ url: url }, "下载JSON");
+  let resp = await props.parent.web.createRequest({ url }, "下载JSON");
   let headers = resp.responseHeaders;
   if (!headers.includes("content-type: application/octet-stream")) {
-    Utils.commonMsg("下载失败...", false);
+    if (resp.finalUrl.includes("center.mcmod.cn")) {
+      Utils.commonMsg(
+        "附件链接被重定向到了您的个人主页，" +
+          "这通常是由于社群未同步您的登录态所致，请手动访问一次社群后重试...",
+        false,
+      );
+    } else {
+      Utils.commonMsg("下载失败...", false);
+    }
     console.error("Error downloading JSON file: " + resp);
     return;
   }
   let name = headers.split('filename="')[1].split('"\r\n')[0];
-  let text = resp.responseText;
-  jsonFrame.value!.importFromText(text, name);
+  // 源站把 UTF-8 文本按 ISO-8859-1 存放，下载下来的内容与文件名都会是乱码，先还原再导入
+  let text = Utils.fixLatin1Mojibake(resp.responseText);
+  jsonFrame.value!.importFromText(text, Utils.fixLatin1Mojibake(name));
 }
 
 async function searchOnlineFiles() {
@@ -1194,6 +1316,5 @@ function more() {
 // 暂时没有用
 defineExpose({
   inferItemList,
-  submitRow,
 });
 </script>

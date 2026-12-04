@@ -160,31 +160,31 @@
             data-toggle="tooltip"
             :data-original-title="iconTitle(entry.action)"
           ></i>
-          <template v-if="entry.action === 'class-add'">
+          <template v-if="entry.action === 'class_add'">
             <img :src="entry.edit['cover-data']" height="60" />
             {{ Utils.getClassFullName(entry.edit, true) }}
           </template>
           <a
-            v-else-if="entry.action === 'class-edit'"
+            v-else-if="entry.action === 'class_edit'"
             class="ignore-parent"
             :href="Utils.getClassURL(entry.classID)"
             target="_blank"
             >{{ Utils.getClassFullName(entry.edit, false) }}</a
           >
-          <template v-else-if="entry.action === 'item-add'">
+          <template v-else-if="entry.action === 'item_add'">
             {{ McmodRepository.getItem(entry.editID).name }}
           </template>
           <a
-            v-else-if="entry.action === 'item-edit'"
+            v-else-if="entry.action === 'item_edit'"
             class="ignore-parent"
             :href="Utils.getItemURL(entry.editID)"
             >{{ Utils.getItemFullName(McmodRepository.getItem(entry.editID)) }}</a
           >
           <template
             v-else-if="
-              entry.action === 'tab-add' ||
-              entry.action === 'tab-edit' ||
-              entry.action === 'tab-delete'
+              entry.action === 'tab_add' ||
+              entry.action === 'tab_edit' ||
+              entry.action === 'tab_delete'
             "
           >
             {{ McmodRepository.getItem(entry.editID).name }}
@@ -352,7 +352,7 @@ const typeFiltered = computed(() => {
     const typeID = Number(selectedTypeID.value ?? 0);
     if (typeID === 0) return false;
     if (typeID !== Number(Values.editActionIDMap[entry.action].type)) return false;
-    if (typeID === 1 && payload.classAddOnly === "1" && entry.action !== "class-add") return false;
+    if (typeID === 1 && payload.classAddOnly === "1" && entry.action !== "class_add") return false;
 
     return true;
   });
@@ -389,26 +389,26 @@ const suggestionCounts = computed(() =>
 );
 
 function iconTitle(action: McmodEditorMetaData["action"]) {
-  if (action.endsWith("-add")) {
+  if (action.endsWith("_add")) {
     return "添加";
   }
-  if (action.endsWith("-edit")) {
+  if (action.endsWith("_edit")) {
     return "编辑";
   }
-  if (action.endsWith("-delete")) {
+  if (action.endsWith("_delete")) {
     return "删除";
   }
   throw new Error("这操作类型有力气");
 }
 
 function iconClassName(action: McmodEditorMetaData["action"]) {
-  if (action.endsWith("-add")) {
+  if (action.endsWith("_add")) {
     return ["fa-plus-square", "text-success"] as const;
   }
-  if (action.endsWith("-edit")) {
+  if (action.endsWith("_edit")) {
     return ["fa-edit", "text-info"] as const;
   }
-  if (action.endsWith("-delete")) {
+  if (action.endsWith("_delete")) {
     return ["fa-eraser", "text-danger"] as const;
   }
   throw new Error("这操作类型有力气");

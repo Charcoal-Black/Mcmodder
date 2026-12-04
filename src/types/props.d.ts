@@ -47,11 +47,13 @@ export interface GenericJsonFrameProps<T extends TableAcceptable>
   allowedKeys: readonly string[];
   indexedKeys: readonly string[];
   opts?: {
-    gmStorageRepo?: () => GMStorageRepository<T>;
+    gmStorageRepo?: () => import("../jsonframe/repository/GMStorageRepository").GMStorageRepository<T>;
     idbRepo?: () => import("../jsonframe/repository/IDBRepository").IDBRepository<T>;
     parseText?: (text: string) => {
       success: number;
       fail: number;
+      /** 识别出但不属于本文件类型的记录数（如 MAEx 合并文件中的实体/效果行） */
+      skip?: number;
       result: T[];
     };
     more?: () => void;
@@ -60,15 +62,39 @@ export interface GenericJsonFrameProps<T extends TableAcceptable>
 
 export interface InputProps<T> {
   title: string;
+  /**
+   * **初始值**，不是受控值：`useInputBase` 只在挂载时把它写进组件内部状态，之后不再跟随。
+   *
+   * 父组件**程序化**改值时，必须通过组件实例暴露的 `setCurrentValue` 推送
+   * （用法见 `TabEditInit` 的 `guiLockerToggle`、`AdvancedUEditor`），只改绑定的父状态是无效的：
+   * `JsonFrame.reset()` 曾只重置自己的 `activeFileIndex`，删除文件后下拉菜单仍停在被删的下标上，
+   * 候选范围缩小时按该下标取文案会直接抛 `TypeError`，按钮文字也回不到初始状态。
+   */
   value: T;
+  /**
+   * 禁用态：只负责原生控件的 `disabled` 属性与样式，**不会**阻止弹出框类的交互，
+   * 那部分由宿主通过 `InputListOption.isDisabled` 转告控制器。
+   */
+  disabled?: boolean;
   onSuccessfulChange?: InputSuccessfulChangeCallBack<T>;
 }
 
 export interface PopoverBaseOption {
-  /** 列表定位的锚点（以此元素的矩形计算位置与宽度）；缺省时用 `inputListBindElement` */
-  anchorElement?: HTMLElement;
+  /**
+   * 列表定位的锚点（以此元素的矩形计算位置与宽度）；缺省时用 `inputListBindElement`。
+   * 也可以直接给一个 `DOMRect`（如右键菜单把光标位置包装成零尺寸矩形）。
+   */
+  anchorElement?: HTMLElement | DOMRect;
   /** 若在弹出框已打开时再次触发，则关闭弹出框 */
   closeWhenClickAgain?: boolean;
+  /**
+   * 交互元素的实时禁用态：返回真时控制器不再打开弹出框，宿主也应在控件被禁用时主动收起。
+   *
+   * 写成函数是为了跟随响应式状态——选项只登记一次，布尔快照会在控件重新启用后失效。
+   * 原生表单控件（`input` / `textarea` / `button` 等）的 `disabled` 由控制器另行检查，
+   * 这里只用于「禁用态不体现为原生属性」的元素。
+   */
+  isDisabled?: () => boolean;
   /**
    * 弹出框相对本元素的显隐变化通知：控制器在把本选项交给组件（打开）、
    * 切换到别的锚点或关闭弹出框时回调。
@@ -230,6 +256,36 @@ export interface StickerViewerOption extends PopoverBaseOption {
   /** 贴纸数量上下文，供用户列表组件预渲染相应数量的骨架行 */
   stickerCount?: number;
   attitudeType?: string;
+}
+
+/**
+ * 资料链接预览的选项：鼠标悬停在正文中的物品 / 类资料链接上时弹出。
+ *
+ * 预览内容由组件自行抓取并缓存，选项只描述「预览哪一个资料页」。
+ */
+export interface LinkPreviewOption extends PopoverBaseOption {
+  type: "linkPreview";
+  parent: import("../Mcmodder").Mcmodder;
+  /** 资料页的完整链接（请求地址） */
+  href: string;
+  /** 资料页的相对路径（如 `item/123.html`），用作内容缓存键 */
+  sourceUrl: string;
+  /** 目标资料类型 */
+  kind: "item" | "class";
+  /** 目标资料 ID */
+  id: number;
+}
+
+export interface ContextMenuOption extends PopoverBaseOption {
+  type: "contextMenu";
+  /** 本次右键菜单要展示的条目（打开时仍会按各条的 `displayRule` 过滤） */
+  options: ContextMenuItemOption[];
+  /** 菜单打开位置（视口坐标，通常取右键事件的 `clientX` / `clientY`） */
+  x: number;
+  /** 菜单打开位置（视口坐标，通常取右键事件的 `clientX` / `clientY`） */
+  y: number;
+  /** 触发菜单的原始右键事件：供 `displayRule` 判断上下文，并在条目回调时透传 */
+  event: PointerEvent;
 }
 
 /** 弹出框控制器的跨实例查询接口：定位弹出框根节点、追溯其锚点 */

@@ -58,7 +58,7 @@ const ICON_128 = ICON_32;
 export const classBaseline: ClassEdition = {
   ...baseEdition(101, 8, 0),
   type: "1",
-  action: "class-add",
+  action: "class_add",
   edit: {
     name: "喵呜机",
     ename: "Meow Machine",
@@ -142,7 +142,7 @@ export const classBaseline: ClassEdition = {
 export const itemBaseline: ItemEdition = {
   ...baseEdition(102, 1, 52),
   type: "3",
-  action: "item-add",
+  action: "item_add",
   edit: {
     name: "工作台",
     ename: "Crafting Table",
@@ -165,7 +165,7 @@ export const itemBaseline: ItemEdition = {
 export const tabBaseline: TabEdition = {
   ...baseEdition(103, 1, 52),
   type: "4",
-  action: "tab-add",
+  action: "tab_add",
   edit: {
     gui: "1",
     orderly: { 0: "0" },

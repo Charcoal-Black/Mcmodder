@@ -163,17 +163,20 @@ export class AutoCheckUpdateScheduleRequest extends ScheduleRequestType {
 
   /** 统一渲染更新说明弹窗，并处理「立即下载」跳转 */
   private showUpdate(latestVersion: string, changelog: string, downloadUrl: string) {
+    const reminder = createApp(UpdateReminder, { latestVersion, changelog });
     swal
       .fire({
         html: `<div class="mcmodder-changelog-container" />`,
         confirmButtonText: "立即下载",
         showCancelButton: true,
         cancelButtonText: "稍后提醒",
+        customClass: "mcmodder-changelog-model",
       })
       .then((isConfirm) => {
         if (isConfirm.value) GM_openInTab(downloadUrl, { active: true });
+        setTimeout(() => reminder.unmount(), 500); // 等待弹出框完全关闭
       });
     const container = $(".mcmodder-changelog-container").get(0);
-    createApp(UpdateReminder, { latestVersion, changelog }).mount(container);
+    reminder.mount(container);
   }
 }

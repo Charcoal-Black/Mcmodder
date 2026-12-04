@@ -13,11 +13,13 @@
         }"
       >
         <DropdownMenuInput
+          ref="fileDropdown"
           title="打开文件"
           :value="activeFileIndex"
           :range="activeFileMap"
           :on-successful-change="onFileChange"
           class="btn-sm"
+          :disabled="isLoading"
         />
         <template v-for="tool in tools" :key="tool.id">
           <label
@@ -25,7 +27,7 @@
             v-show="tool.displayCondition"
             :for="`jsonframe_${id}-${tool.id}`"
             class="btn btn-sm"
-            :class="{ 'btn-danger': tool.dangerMode }"
+            :class="{ 'btn-danger': tool.dangerMode, disabled: isLoading }"
           >
             {{ tool.text }}
             <input
@@ -33,6 +35,7 @@
               :id="`jsonframe_${id}-${tool.id}`"
               type="file"
               accept="application/json"
+              :disabled="isLoading"
               @change="tool.onClick"
             />
           </label>
@@ -42,6 +45,7 @@
             :id="`jsonframe_${id}-${tool.id}`"
             class="btn btn-sm"
             :class="{ 'btn-danger': tool.dangerMode }"
+            :disabled="isLoading"
             @click="tool.onClick"
           >
             {{ tool.text }}
@@ -64,7 +68,17 @@
 </template>
 
 <script setup lang="ts" generic="T extends TableAcceptable">
-import { computed, onMounted, ref, shallowRef, triggerRef, useTemplateRef, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  triggerRef,
+  useTemplateRef,
+  watch,
+} from "vue";
 import { Utils } from "../../../Utils";
 import { IDBRepository } from "../../../jsonframe/repository/IDBRepository.ts";
 import { GMStorageRepository } from "../../../jsonframe/repository/GMStorageRepository";
@@ -79,6 +93,17 @@ const configs = computed(() => props.parent.configRepository);
 
 const root = useTemplateRef("root");
 const table = useTemplateRef("table");
+/** 「打开文件」下拉菜单：程序化改值时须经它自己的 `setCurrentValue` 同步显示（见 `reset`） */
+const fileDropdown = useTemplateRef("fileDropdown");
+
+/** 是否正在执行耗时操作（读取 / 写入 / 删除）：期间显示表格自带的加载遮罩，并禁用本组件的全部操作按钮 */
+const isLoading = ref(false);
+/** 是否正在读取文件：只用于防止「同时读两次」，保存过程中仍允许重命名 / 删除触发的自动重载 */
+const isReading = ref(false);
+/** 加载态嵌套深度：读写可能互相嵌套（如重命名后自动载入新文件），只有最外层结束时才收起遮罩 */
+let loadingDepth = 0;
+/** 上一次汇报的进度百分比：避免上万行数据逐条触发视图更新（只按整数百分比汇报） */
+let lastLoadingPercent = -1;
 
 const tools = shallowRef<JsonFrameTool[]>([]);
 const activeFileIndex = ref(0);
@@ -104,9 +129,35 @@ const selectionList = ref<string[]>([]);
 const cssMenuWidth = ref("100%");
 const cssMenuTopOffset = ref("50px");
 
-const appRepository: AppRepository<T> = props.parent.configRepository.getSettings("itemRepository")
-  ? (props.opts?.idbRepo?.() ?? new IDBRepository(props.configName, props.allowedKeys))
-  : (props.opts?.gmStorageRepo?.() ?? new GMStorageRepository(configs.value, props.configName));
+const idbEnabled = props.parent.configRepository.getSettings("itemRepository");
+/** 由外部注入的仓库（此时生命周期由调用方负责，本组件不关闭它） */
+const externalRepository = idbEnabled ? props.opts?.idbRepo?.() : props.opts?.gmStorageRepo?.();
+/** 是否为本组件自建的仓库：卸载时只有自建实例需要 `close()` */
+const ownsRepository = !externalRepository;
+const appRepository: AppRepository<T> =
+  externalRepository ??
+  (idbEnabled
+    ? new IDBRepository(props.configName, props.allowedKeys)
+    : new GMStorageRepository(configs.value, props.configName));
+
+/** 页面滚动 → 固定菜单定位（保存引用，卸载时移除监听） */
+const onWindowScroll = Utils.animationThrottle(() => {
+  if (!root.value) return;
+  const frameRect = root.value.getBoundingClientRect();
+  const isFrameVisible =
+    frameRect.top < Values.headerContainerHeight &&
+    frameRect.bottom >= Values.headerContainerHeight;
+
+  if (isFrameVisible && !isFixedMenuVisible.value) {
+    isFixedMenuVisible.value = true;
+  } else if (!isFrameVisible && isFixedMenuVisible.value) {
+    updateFixedMenu();
+    isFixedMenuVisible.value = false;
+  }
+});
+
+/** 窗口缩放 → 同步固定菜单尺寸（保存引用，卸载时移除监听） */
+const onWindowResize = Utils.animationThrottle(() => updateFixedMenu());
 
 onMounted(() => {
   addTool(
@@ -158,36 +209,22 @@ onMounted(() => {
     () => props.opts!.more!(),
   );
 
-  window.addEventListener(
-    "scroll",
-    Utils.animationThrottle(() => {
-      const frameRect = root.value!.getBoundingClientRect();
-      const isFrameVisible =
-        frameRect.top < Values.headerContainerHeight &&
-        frameRect.bottom >= Values.headerContainerHeight;
-
-      if (isFrameVisible && !isFixedMenuVisible.value) {
-        isFixedMenuVisible.value = true;
-      } else if (!isFrameVisible && isFixedMenuVisible.value) {
-        updateFixedMenu();
-        isFixedMenuVisible.value = false;
-      }
-    }),
-    {
-      passive: true,
-    },
-  );
-  window.addEventListener(
-    "resize",
-    Utils.animationThrottle(() => {
-      updateFixedMenu();
-    }),
-    {
-      passive: true,
-    },
-  );
+  window.addEventListener("scroll", onWindowScroll, {
+    passive: true,
+  });
+  window.addEventListener("resize", onWindowResize, {
+    passive: true,
+  });
 
   appRepository.init().then(() => updateSelection());
+});
+
+onBeforeUnmount(() => {
+  // 保存了引用的窗口监听必须成对移除，否则闭包会钉住整个组件作用域（含表格里的全量数据）
+  window.removeEventListener("scroll", onWindowScroll);
+  window.removeEventListener("resize", onWindowResize);
+  // 自建的 IDB 仓库持有 Dexie 连接：反复挂载时主动关闭，避免连接堆积
+  if (ownsRepository) void appRepository.close?.();
 });
 
 function addTool(
@@ -202,7 +239,11 @@ function addTool(
     id,
     text,
     displayCondition: computed(displayCondition),
-    onClick,
+    // 按钮 / 文件输入虽然都已置灰，仍在这里兜底：加载期间触发的操作一律忽略
+    onClick: (ev) => {
+      if (isLoading.value) return;
+      return onClick(ev);
+    },
     dangerMode,
     labelAttr,
   });
@@ -219,6 +260,7 @@ function purifyData(data: T) {
 function parseText(text: string) {
   let success = 0,
     fail = 0,
+    skip = 0,
     save: T[] | undefined;
   try {
     save = JSON.parse(text);
@@ -230,6 +272,7 @@ function parseText(text: string) {
   return {
     success: success,
     fail: fail,
+    skip: skip,
     result: save,
   };
 }
@@ -255,13 +298,29 @@ function getUniqueRegulatedFileName(name: string) {
 
 async function importFromText(text: string, saveAs: string) {
   saveAs = getUniqueRegulatedFileName(saveAs);
-  const { success, fail, result } = props.opts?.parseText?.(text) ?? parseText(text);
-  if (success) {
-    const purified = result!.map((e) => purifyData(e));
-    await appRepository.write(saveAs, purified);
-    await updateSelection();
-    Utils.commonMsg(`已读取并保存为 ${saveAs}，其中 ${success} 条解析成功，${fail} 条解析失败。`);
+  /** 解析结果统计：解析失败（或解析出 0 条）时保持 undefined，不落盘也不提示成功 */
+  let summary: { success: number; fail: number; skip?: number } | undefined;
+  try {
+    await runWithLoading(async () => {
+      // 大文件的 JSON.parse 与白名单过滤同样是同步耗时操作，一并放进加载态里
+      const { success, fail, skip, result } = props.opts?.parseText?.(text) ?? parseText(text);
+      if (!success) return;
+      const purified = result!.map((e) => purifyData(e));
+      await appRepository.write(saveAs, purified, updateLoadingProgress);
+      await updateSelection();
+      summary = { success, fail, skip };
+    });
+  } catch (error) {
+    Utils.commonMsg(`导入 ${saveAs} 失败，数据未能写入数据库...`, false);
+    console.error("[Mcmodder] 导入 JSON 文件失败: ", error);
+    return;
   }
+  if (!summary) return;
+  Utils.commonMsg(
+    `已读取并保存为 ${saveAs}，其中 ${summary.success} 条解析成功，${summary.fail} 条解析失败${
+      summary.skip ? `，${summary.skip} 条非本类型的记录已跳过` : ""
+    }。`,
+  );
 }
 
 function importFromFile(file: File) {
@@ -280,6 +339,7 @@ function isAvailableFileName(fileName: string) {
 }
 
 function onFileChange(info: InputValidInfo<number>) {
+  if (isLoading.value) return;
   if (info.isok) {
     activeFileIndex.value = info.final!;
   }
@@ -297,7 +357,8 @@ watch(
 );
 
 function updateFixedMenu() {
-  cssMenuWidth.value = root.value!.getBoundingClientRect().width + "px";
+  if (!root.value) return;
+  cssMenuWidth.value = root.value.getBoundingClientRect().width + "px";
   cssMenuTopOffset.value = Values.headerContainerHeight + "px";
 }
 
@@ -317,31 +378,86 @@ function fileExistedInquire(fileName: string) {
   });
 }
 
+/**
+ * 新建（或覆盖）一个文件并写入初始内容。
+ *
+ * @param fileName 目标文件名
+ * @param content 初始数据
+ * @returns 是否真的写入（用户在「文件名重复」的确认框里取消时返回 `false`）
+ */
 async function newJson(fileName: string, content: T[]) {
-  let storages = await appRepository.listFilename();
-  if (storages.includes(fileName))
-    return new Promise((resolve) => {
-      fileExistedInquire(fileName).then((isConfirm) => {
-        if (isConfirm.value) {
-          appRepository.write(fileName, content).then(() => resolve(true));
-        } else resolve(false);
-      });
-    });
-  else {
-    await appRepository.write(fileName, content);
-    return true;
+  const storages = await appRepository.listFilename();
+  if (storages.includes(fileName)) {
+    const isConfirm = await fileExistedInquire(fileName);
+    if (!isConfirm.value) return false;
+  }
+  await runWithLoading(() => appRepository.write(fileName, content, updateLoadingProgress));
+  return true;
+}
+
+/** 把仓库的读 / 写进度（`0` ~ `1`）同步到表格自带的进度条上（按整数百分比节流） */
+function updateLoadingProgress(progress: number) {
+  const percent = Math.round(progress * 100);
+  if (percent === lastLoadingPercent) return;
+  lastLoadingPercent = percent;
+  const bar = table.value?.loadingProgress;
+  if (!bar) return;
+  bar.setMax(1);
+  bar.setProgress(percent / 100);
+}
+
+/**
+ * 带加载态执行一段耗时操作：显示表格自带的加载遮罩，并禁用本组件的全部操作按钮。
+ *
+ * 遮罩通过 `holdLoading` / `releaseLoading` 持有，因此操作内部触发的 `refreshAll` / `empty`
+ * 不会提前把它收掉。写入的前半段（图标 Base64 → Blob、GM 整存整取）是同步的，
+ * 最外层先让出一帧，保证遮罩真的画出来再开始阻塞主线程。
+ *
+ * @param task 实际操作体；抛出的错误原样向上传递，由调用方负责提示
+ */
+async function runWithLoading(task: () => Promise<void>) {
+  const tableInstance = table.value!;
+  const outermost = loadingDepth === 0;
+  loadingDepth++;
+  isLoading.value = true;
+  lastLoadingPercent = -1;
+  tableInstance.holdLoading();
+  try {
+    // `nextTick` 只刷新 Vue 的 DOM 队列，`sleep(0)` 才让浏览器有机会真正重绘一帧遮罩
+    if (outermost) {
+      await nextTick();
+      await Utils.sleep(0);
+    }
+    await task();
+  } finally {
+    loadingDepth--;
+    tableInstance.releaseLoading();
+    if (loadingDepth === 0) isLoading.value = false;
   }
 }
 
 async function loadJson(fileName: string) {
-  table.value!.setAllData((await appRepository.read(fileName)) ?? []);
-  hasRearranged.value = false;
+  // 只防「同时读两次」：保存过程中仍要允许重命名 / 删除触发的自动重载
+  if (isReading.value) return;
+  isReading.value = true;
+  try {
+    await runWithLoading(async () => {
+      // 读取可能很慢（IDB 形态还要把图标逐条转回 Base64），期间由进度条汇报读取进度
+      const data = await appRepository.read(fileName, updateLoadingProgress);
+      table.value!.setAllData(data ?? []);
+      hasRearranged.value = false;
+    });
+  } finally {
+    isReading.value = false;
+  }
 }
 
 async function newUnnamedJson() {
   const regulated = getUniqueRegulatedFileName("Unnamed.json");
-  await appRepository.createFile(regulated);
-  await updateSelection();
+  await runWithLoading(async () => {
+    await appRepository.createFile(regulated);
+    await updateSelection();
+  });
   Utils.commonMsg(`创建了新的文件 ${regulated} ~`);
 }
 
@@ -350,8 +466,20 @@ async function saveEdit() {
     Utils.commonMsg("当前暂无需要保存的改动...", false);
     return;
   }
+  // 先把编辑合并进内容（同步），再带加载态落盘：`saveAll` 内部会刷新表格，
+  // 若在它之前开遮罩，就会被 `refreshAll` 的结束动作收掉
   table.value!.saveAll();
-  await appRepository.write(activeFileName.value, table.value!.getAllData());
+  try {
+    await runWithLoading(() =>
+      appRepository.write(activeFileName.value, table.value!.getAllData(), updateLoadingProgress),
+    );
+  } catch (error) {
+    // 改动已经合并进表格内容、但本次没落盘：恢复「未保存」标记，让用户可以重试
+    table.value!.markUnsaved();
+    Utils.commonMsg("保存失败，改动仍保留在当前表格中，请重试...", false);
+    console.error("[Mcmodder] 保存 JSON 文件失败: ", error);
+    return;
+  }
   Utils.commonMsg("所有改动均已保存~");
 }
 
@@ -366,11 +494,24 @@ async function rename() {
       const newName = getUniqueRegulatedFileName(input.val().trim());
       if (name === newName) return;
 
-      const fileData = await appRepository.read(name);
-      await appRepository.deleteFile(name);
-      await appRepository.write(newName, fileData);
+      try {
+        await runWithLoading(async () => {
+          // 读取 → 删除旧文件 → 写入新文件：三步都算在「保存中」，进度按读/写各占一半
+          const fileData = await appRepository.read(name, (progress) =>
+            updateLoadingProgress(progress * 0.5),
+          );
+          await appRepository.deleteFile(name);
+          await appRepository.write(newName, fileData, (progress) =>
+            updateLoadingProgress(0.5 + progress * 0.5),
+          );
 
-      emit("rename", name, newName);
+          emit("rename", name, newName);
+        });
+      } catch (error) {
+        Utils.commonMsg(`重命名 ${name} 失败，文件保持原样...`, false);
+        console.error("[Mcmodder] 重命名 JSON 文件失败: ", error);
+        return;
+      }
 
       Utils.commonMsg("文件重命名成功~");
       activeFileName.value = newName;
@@ -387,23 +528,6 @@ async function rename() {
   /*.keydown(e => {
     if (e.keyCode === 13) Swal.clickConfirm();
   }*/
-}
-
-function submitEdit() {
-  if (!props.parent.currentUID) {
-    Utils.commonMsg("请先登录~", false);
-    return;
-  }
-  const lv: number = configs.value.getProfile("lv");
-  const permission: Permission = configs.value.getProfile("permission");
-  if (lv < 5 && !(permission === "editor" || permission >= "admin")) {
-    Utils.commonMsg(
-      "当前提交编辑需要验证码，暂无法使用此功能~（免验证码条件：用户主站等级≥Lv.5 或 已是任意模组编辑员或拥有更高权限）",
-      false,
-    );
-    return;
-  }
-  Utils.commonMsg("此功能尚未完工，敬请期待~");
 }
 
 function fileDeleteInquire(fileName: string): Promise<SweetAlertCallbackState<null>> {
@@ -425,21 +549,54 @@ function fileDeleteInquire(fileName: string): Promise<SweetAlertCallbackState<nu
 async function tryDeleteJson(fileName: string) {
   if (!isAvailableFileName(fileName)) return false;
   const { value: isConfirm } = await fileDeleteInquire(fileName);
-  if (isConfirm) {
+  if (!isConfirm) return false;
+
+  try {
     await deleteJson(fileName);
-    emit("delete", fileName);
-    Utils.commonMsg(`成功删除 ${fileName} ~`);
-    updateSelection();
-    return true;
-  } else return false;
+  } catch (error) {
+    // 删除失败时文件仍留在库里，别再触发后面的「重置 / 通知删除」流程
+    Utils.commonMsg(`删除 ${fileName} 失败...`, false);
+    console.error("[Mcmodder] 删除 JSON 文件失败: ", error);
+    return false;
+  }
+
+  emit("delete", fileName);
+  Utils.commonMsg(`成功删除 ${fileName} ~`);
+  updateSelection();
+  return true;
 }
 
 async function deleteJson(fileName: string) {
-  await appRepository.deleteFile(fileName);
+  await runWithLoading(() => appRepository.deleteFile(fileName));
 }
 
+/**
+ * 带加载态覆写一个文件：供外部流程（如物品资料爬取）落盘大数据时复用表格的加载遮罩。
+ *
+ * @param fileName 目标文件名
+ * @param data 待写入的全量数据
+ */
+async function writeWithLoading(fileName: string, data: T[]) {
+  try {
+    await runWithLoading(() => appRepository.write(fileName, data, updateLoadingProgress));
+  } catch (error) {
+    Utils.commonMsg(`写入 ${fileName} 失败，数据未能写入数据库...`, false);
+    console.error("[Mcmodder] 写入 JSON 文件失败: ", error);
+    // 交给调用方（如爬取流程）记入日志 / 中断后续步骤
+    throw error;
+  }
+}
+
+/**
+ * 回到「未选择文件」的初始状态。
+ *
+ * `DropdownMenuInput` 的显示值由它自己的内部状态驱动（`props.value` 只是初值），
+ * 所以程序化改值必须显式同步：否则删除文件后它的值仍停在被删的下标上，
+ * 一旦该下标从候选范围里消失，按钮取文案时就会读到 `undefined`。
+ */
 function reset() {
   activeFileIndex.value = 0;
+  fileDropdown.value?.setCurrentValue(0);
   table.value!.empty();
 }
 
@@ -469,8 +626,8 @@ defineExpose({
   isAvailableFileName,
   importFromText,
   updateSelection,
+  writeWithLoading,
   addTool,
-  submitEdit,
   onCaughtParseException,
 
   // 暂时没有用

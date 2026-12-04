@@ -15,19 +15,19 @@ import { contextBrowser, frameResponse, mockAdminFrame, type AdminFrameMock } fr
  * `satisfies` 会在 `Values.editActionTypes` 增删动作时让类型检查失败，因此不必担心漏同步。
  */
 const EDIT_ACTION_TYPE = {
-  "class-add": "1",
-  "class-edit": "1",
-  "version-add": "2",
-  "version-edit": "2",
-  "item-add": "3",
-  "item-edit": "3",
-  "tab-add": "4",
-  "tab-edit": "4",
-  "tab-delete": "4",
-  "post-add": "5",
-  "post-edit": "5",
-  "author-add": "8",
-  "author-edit": "8",
+  class_add: "1",
+  class_edit: "1",
+  version_add: "2",
+  version_edit: "2",
+  item_add: "3",
+  item_edit: "3",
+  tab_add: "4",
+  tab_edit: "4",
+  tab_delete: "4",
+  post_add: "5",
+  post_edit: "5",
+  author_add: "8",
+  author_edit: "8",
 } as const satisfies Record<
   ElementOf<typeof Values.editActionTypes>["id"],
   keyof typeof Values.editTypes

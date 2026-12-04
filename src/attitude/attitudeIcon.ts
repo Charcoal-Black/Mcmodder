@@ -39,6 +39,8 @@ export function getAttitudeTitle(attitudeType: string, stickerName?: string) {
 /** 由 `AttitudeSystem.hydrateStickers` 给贴纸占位节点补上图片 */
 export function fillStickerIcon($icon: JQuery, sticker: SupabaseAttitudeSticker) {
   const img = $("<img>").attr("src", sticker.image_url);
+  // 禁用 iOS Safari 的长按弹出图片预览
+  img.get(0).addEventListener("touchstart", (ev) => ev.preventDefault(), { passive: true });
   return $icon
     .attr("title", getAttitudeTitle(buildStickerType(sticker.id), sticker.name))
     .removeAttr("data-mcmodder-sticker-failed")

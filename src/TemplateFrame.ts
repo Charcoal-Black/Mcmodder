@@ -1,9 +1,8 @@
-import { createApp } from "vue";
 import { AdvancedUEditor } from "./ueditor/AdvancedUEditor.ts";
 import { UEditor } from "./ueditor/UEditor.ts";
 import { Utils } from "./Utils.ts";
 import { Values } from "./Values.ts";
-import ContextMenu from "./vue/components/ContextMenu.vue";
+import { ContextMenuPopoverController } from "./widget/popover/ContextMenuPopoverController.ts";
 import type { ConfigRepository } from "./config/ConfigRepository.ts";
 
 export class TemplateFrame {
@@ -12,7 +11,12 @@ export class TemplateFrame {
   private list: Template[];
   private newTitle: JQuery;
   private newDescription: JQuery;
-  private currentContextMenu?: InstanceType<typeof ContextMenu>;
+  /** 右键菜单当前是否打开（由控制器经 `onVisibilityChange` 同步） */
+  private contextMenuVisible = false;
+  /** 最近一次 pointerdown 时菜单是否打开：用于「点击列表项只收起菜单、不加载模板」 */
+  private contextMenuWasOpenOnPointerdown = false;
+  /** 已登记右键菜单的宿主，避免模板面板重复初始化时重复登记 */
+  private contextMenuHost?: HTMLElement;
 
   constructor(editor: AdvancedUEditor) {
     this.editor = editor;
@@ -52,13 +56,12 @@ export class TemplateFrame {
     });
     const groupLi = groupUl.find("li");
     groupUl.on("click", "li", (e) => {
-      const menu = this.currentContextMenu;
-      const isActive = menu?.isActive();
-      if (!menu || !isActive) {
-        this.load(e.currentTarget.getAttribute("data-tag"));
-      } else if (menu && isActive) {
-        menu.hide();
+      // 菜单打开时，controller 会先在本轮 click 中把它收起；这一次点击只用于关菜单
+      if (this.contextMenuWasOpenOnPointerdown) {
+        this.contextMenuWasOpenOnPointerdown = false;
+        return;
       }
+      this.load(e.currentTarget.getAttribute("data-tag"));
     });
     // $(".group li a").click(e => this.delete((e.currentTarget.parentNode as HTMLElement)?.getAttribute("data-tag")));
     groupUl.prepend(`
@@ -91,42 +94,62 @@ export class TemplateFrame {
         });
       });
 
-    this.currentContextMenu = createApp(ContextMenu).mount(
-      $("<div>").appendTo(".group").get(0),
-    ) as InstanceType<typeof ContextMenu>;
-
-    this.currentContextMenu
-      .addItem({
-        key: "modifyTitle",
-        text: "修改标题",
-        displayRule: (e) => this.isValidSelection(e),
-        callback: (e) => this.onModifyTitle(e),
-      })
-      .addItem({
-        key: "modifyDescription",
-        text: "修改简介",
-        displayRule: (e) => this.isValidSelection(e),
-        callback: (e) => this.onModifyDescription(e),
-      })
-      .addItem({
-        key: "updateContent",
-        text: "更新为当前编辑器内容",
-        displayRule: (e) => this.isValidSelection(e),
-        callback: (e) => this.onUpdateContent(e),
-      })
-      .addItem({
-        key: "delete",
-        text: "删除",
-        classList: "mcmodder-slim-danger",
-        displayRule: (e) => this.isValidSelection(e),
-        callback: (e) => this.delete(this.getCurrentSelection(e).attr("data-tag")),
+    // 右键菜单由全站唯一的 controller 负责：登记宿主后，每次右键重新生成选项
+    const host = $(".group").get(0) as HTMLElement | undefined;
+    if (host && host !== this.contextMenuHost) {
+      this.contextMenuHost = host;
+      host.addEventListener(
+        "pointerdown",
+        () => {
+          this.contextMenuWasOpenOnPointerdown = this.contextMenuVisible;
+        },
+        { capture: true },
+      );
+      ContextMenuPopoverController.instance.addDynamic(host, (_element, event) => {
+        const pointerEvent = event as PointerEvent;
+        return {
+          type: "contextMenu",
+          options: [
+            {
+              key: "modifyTitle",
+              text: "修改标题",
+              displayRule: (e) => this.isValidSelection(e),
+              callback: (e) => this.onModifyTitle(e),
+            },
+            {
+              key: "modifyDescription",
+              text: "修改简介",
+              displayRule: (e) => this.isValidSelection(e),
+              callback: (e) => this.onModifyDescription(e),
+            },
+            {
+              key: "updateContent",
+              text: "更新为当前编辑器内容",
+              displayRule: (e) => this.isValidSelection(e),
+              callback: (e) => this.onUpdateContent(e),
+            },
+            {
+              key: "delete",
+              text: "删除",
+              classList: "mcmodder-slim-danger",
+              displayRule: (e) => this.isValidSelection(e),
+              callback: (e) => this.delete(this.getCurrentSelection(e).attr("data-tag")),
+            },
+          ],
+          x: pointerEvent.clientX,
+          y: pointerEvent.clientY,
+          event: pointerEvent,
+          onVisibilityChange: (visible) => {
+            this.contextMenuVisible = visible;
+          },
+        };
       });
+    }
   }
 
   private getCurrentSelection(e: PointerEvent) {
-    const target = $(e.currentTarget!);
-    if (target.prop("tagName") === "LI") return target;
-    return target.parents(".group li");
+    // 右键事件在回调执行时已结束派发，`currentTarget` 会被置空，必须用 `target` 向上找
+    return $(e.target as Element).closest(".group li");
   }
 
   private isValidSelection(e: PointerEvent) {

@@ -39,7 +39,7 @@ type ArrayToMap<
   T extends ReadonlyArray<Record<PropertyKey, unknown>>,
   K extends keyof ElementOf<T>,
 > = {
-  [V in ElementOf<T>[K]]: Extract<ElementOf<T>, { [P in K]: V }>;
+  [V in Extract<ElementOf<T>[K], PropertyKey>]: Extract<ElementOf<T>, { [P in K]: V }>;
 };
 
 type ArrayToMap2<
@@ -47,7 +47,7 @@ type ArrayToMap2<
   K extends keyof ElementOf<T>,
   K2 extends keyof ElementOf<T>,
 > = {
-  [V in ElementOf<T>[K]]: Extract<ElementOf<T>, { [P in K]: V }>[K2];
+  [V in Extract<ElementOf<T>[K], PropertyKey>]: Extract<ElementOf<T>, { [P in K]: V }>[K2];
 };
 
 type WithDefault<T, V> =
@@ -209,8 +209,6 @@ interface Settings {
   enableLive2D: boolean;
   enableAprilFools: boolean;
   autoCheckin: boolean;
-  defaultBackground: string;
-  defaultNightBackground: string;
   /** 白天本地图池（仅记录数量，图片实体在 GM storage） */
   backgroundPoolDay: number;
   /** 夜间本地图池（仅记录数量，图片实体在 GM storage） */
@@ -280,6 +278,12 @@ interface Settings {
   commentExpandHeight: number;
   commentJumpRequestLimit: number;
   userBlacklist: string;
+  /** 是否把黑名单用户在消息中心发的表态、短评通知一并隐藏 */
+  blacklistFilterMessage: boolean;
+  /** 要隐藏的表态类型（短评结果条 + 消息中心通知），逗号分隔的 data-type */
+  hiddenAttitudeTypes: string[];
+  /** 隐藏表态后，用假条目补齐数量，避免列表看起来变少 */
+  fakeFillHidden: boolean;
   autoVerifyDelay: number;
   splitScreenOnVerify: boolean;
   itemListStylePreview: boolean;
@@ -337,12 +341,13 @@ interface Settings {
   jsonDatabase?: string[];
   useSupabase?: boolean;
   customAttitude?: boolean;
+  defaultBackground?: string;
+  defaultNightBackground?: string;
 }
 
-interface OnlineSettings {
-  anonymiseSplashContributor: boolean;
-  showUserBadge: boolean;
-}
+type OnlineSettings = ConfigurableSettings & {
+  readonly syncWithSupabase: true;
+};
 
 interface SettingsSection {
   id: string;
@@ -366,7 +371,7 @@ type InputType =
   | "dropdownMenu"
   | "dropdownTextMenu"
   | "backgroundPool"
-  | "radioGroup";
+  | "checkboxGroup";
 
 type Permission = "banned" | "none" | "editor" | "developer" | "manager" | "admin";
 
@@ -398,7 +403,7 @@ type ConfigurableSettingsOptions = {
  * @template V 配置项默认值的类型。
  * @template R 输入范围的类型，取 `never` 表示该输入类型不接受范围。
  */
-interface ConfigParamsBase<T extends ConfigurableSettings["id"], V, R> {
+interface ConfigParamsBase<T, V, R> {
   /** 配置项字段名 */
   id: T;
   /** 配置项标题 */
@@ -412,15 +417,11 @@ interface ConfigParamsBase<T extends ConfigurableSettings["id"], V, R> {
   /** 可见性，缺省为始终可见 */
   visible?: (ctx: ConfigVisibilityContext) => boolean | undefined;
   /** 配置项需要与云端同步 */
-  syncWithSupabase?: T extends keyof OnlineSettings ? true : false;
+  syncWithSupabase?: boolean;
 }
 
 /** 复选框类配置项 */
-interface CheckboxConfigParams extends ConfigParamsBase<
-  KeysOfType<Required<Settings>, boolean>,
-  boolean,
-  never
-> {
+interface CheckboxConfigParams extends ConfigParamsBase<string, boolean, never> {
   type: "checkbox";
 }
 
@@ -481,13 +482,13 @@ interface BackgroundPoolConfigParams extends ConfigParamsBase<
   type: "backgroundPool";
 }
 
-/** 单选按钮组式的枚举值选择器（选项少、需平铺可见时用） */
-interface RadioGroupConfigParams extends ConfigParamsBase<
-  KeysOfType<Required<Settings>, number>,
-  number,
-  InputValueSet
+/** 多选复选框组（值为逗号分隔的字符串） */
+interface CheckboxGroupConfigParams extends ConfigParamsBase<
+  KeysOfType<Required<Settings>, string[]>,
+  string[],
+  InputValueTextSet
 > {
-  type: "radioGroup";
+  type: "checkboxGroup";
 }
 
 /** 下拉菜单类配置项 */
@@ -521,7 +522,9 @@ type ConfigParams =
   | DropdownConfigParams
   | DropdownTextConfigParams
   | BackgroundPoolConfigParams
-  | RadioGroupConfigParams;
+  | CheckboxGroupConfigParams;
+
+type ConfigValueOfType<T extends ConfigParams["type"]> = (ConfigParams & { type: T })["value"];
 
 /** 用于决定配置项是否显示的上下文 */
 interface ConfigVisibilityContext {
@@ -604,9 +607,9 @@ interface Item {
    * 以单个逗号 `,` 不带空格分隔
    *
    * 每项无引号 `""` 包裹，无前缀 `#`；
-   * 最外层*无*方括号 `[]`
+   * 最外层*有*方括号 `[]`
    *
-   * 合法的例子: `minecraft:piglin_loved,forge:ingots/gold`
+   * 合法的例子: `[minecraft:piglin_loved,forge:ingots/gold]`
    */
   OredictList?: string;
   /**
@@ -633,11 +636,40 @@ interface Item {
 }
 type ItemList = Item[];
 
-interface UnpurifiedItem extends Item {
-  /** 对应原 maxStackSize */
+/** 资料预览右侧信息表中的一行（资料分类、最大堆叠等） */
+interface LinkPreviewInfoRow {
+  /** 字段名（已去掉末尾的冒号） */
+  label: string;
+  /** 字段值的纯文本 */
+  value: string;
+  /** 字段值中第一个链接的绝对地址 */
+  href?: string;
+}
+
+/** 物品资料预览：`getItemByID(id, true)` 在 `Item` 之外额外解析出的内容 */
+interface ItemPreview extends Item {
+  /** 正文 HTML（已移除引用框中的编辑链接） */
+  content: string;
+  /** 右侧信息表解析出的结构化行 */
+  infoRows: LinkPreviewInfoRow[];
+  /** 合成 / 用途页链接 */
+  tabUrl?: string;
+}
+
+/** 各导出器导出的物品数据，需经 `ItemJsonFrame.parseText` 归一化后才能作为 {@link Item} 使用 */
+interface UnpurifiedItem extends Omit<Item, "maxStackSize" | "maxDurability"> {
+  /** 对应原 maxStackSize（IRR、IconR 的 Forge 移植、LMS、MAEx） */
   maxStacksSize?: number;
-  /** 对应原 creativeTabName */
+  /** 对应原 creativeTabName（Darknight 的移植不输出该字段） */
   CreativeTabName?: string;
+  /** IconR v2 会把堆叠数与耐久序列化成字符串 */
+  maxStackSize?: number | string;
+  /** 同上，IconR v2 为字符串 */
+  maxDurability?: number | string;
+  /** IconR v2 的物品标签，以数组形式输出，需转换为 {@link Item.OredictList} */
+  TagList?: string[] | string;
+  /** MAEx 的合并文件（`<ns>_all.json`）用该字段区分物品/实体/效果/流体 */
+  kind?: string;
 }
 
 interface ItemIcon {
@@ -652,6 +684,26 @@ interface Class {
   englishName: string;
   abbr: string;
   cover?: string;
+}
+
+/** 模组状态 / 开源状态的展示信息 */
+interface ClassPreviewTag {
+  /** 站点显示的文字（如「活跃」「开源」） */
+  text: string;
+  /** 站点样式编号，对应 `status-N` / `source-N` */
+  level?: number;
+  /** 悬浮说明 */
+  description?: string;
+}
+
+/** 模组资料预览：`getClassByID(id, true)` 在 `Class` 之外额外解析出的内容 */
+interface ClassPreview extends Class {
+  /** 正文 HTML */
+  content: string;
+  /** 更新状态（如「活跃」「停更」） */
+  status?: ClassPreviewTag;
+  /** 开源状态 */
+  source?: ClassPreviewTag;
 }
 
 interface Author {
@@ -1038,8 +1090,17 @@ type StickerViewerOption = import("./props").StickerViewerOption;
 
 type AttitudeReactorsOption = import("./props").AttitudeReactorsOption;
 
+type LinkPreviewOption = import("./props").LinkPreviewOption;
+
+type ContextMenuOption = import("./props").ContextMenuOption;
+
 type PopoverOption =
-  InputListOption | AttitudePickerState | StickerViewerOption | AttitudeReactorsOption;
+  | InputListOption
+  | AttitudePickerState
+  | StickerViewerOption
+  | AttitudeReactorsOption
+  | LinkPreviewOption
+  | ContextMenuOption;
 
 interface McmodEditorInnerMetaData {
   /**
@@ -1686,7 +1747,7 @@ interface McmodAuthorEditorInnerData {
    *
    * 编辑团队的作者信息时，只能添加已经被收录的作者，而不能像编辑模组那样顺带新建作者。
    */
-  member?: ElementOf<Required<Required<McmodClassEditorInnerData>["author"]>["link"]>[];
+  member?: Required<Required<McmodClassEditorInnerData>["author"]>["link"];
 
   /**
    * > 填写个人作者/开发团队的名称，如有需要，可增加更多昵称，但只能设置其中一个为主要名称。
@@ -1822,7 +1883,7 @@ interface McmodAuthorEditorInnerData {
    *
    * 编辑团队的作者信息时，只能添加已经被收录的作者，而不能像编辑模组那样顺带新建作者。
    */
-  member?: ElementOf<Required<Required<McmodClassEditorInnerData>["author"]>["link"]>;
+  member?: Required<Required<McmodClassEditorInnerData>["author"]>["link"];
 
   /**
    * > 填写个人作者/开发团队的名称，如有需要，可增加更多昵称，但只能设置其中一个为主要名称。
@@ -1914,16 +1975,22 @@ type ContextMenuItem = {
   /** 点击触发的回调 */
   callback: ContextMenuCallback;
 };
-/** 全部已注册菜单项（`ContextMenu.items`） */
+/** 全部菜单项（右键菜单打开时渲染的候选集合） */
 type ContextMenuItems = ContextMenuItem[];
 
-/** 宿主传给 `ContextMenu.addItem` 的注册项（与 `ContextMenuItem` 形状一致，此处单列一份表示「注册」语义） */
+/** 宿主登记右键菜单时给出的条目（与 `ContextMenuItem` 形状一致，此处单列一份表示「注册」语义） */
 type ContextMenuItemOption = {
+  /** 菜单项 */
   key: string;
-  classList?: string | string[];
+  /** 选项需要携带的 class */
+  classList?: Arrayable<string>;
+  /** HTML 文案 */
   text: string;
+  /** 快捷键 */
   shortcut?: Key;
+  /** 决定是否显示 */
   displayRule: ContextMenuDisplayRule;
+  /** 点击回调 */
   callback: ContextMenuCallback;
 };
 
@@ -1935,8 +2002,12 @@ type ItemCustomTypeList = ItemType[];
 type InputValueNumericRange = [number | null, number | null];
 /** 数值输入的范围 `[min, max]`（两端必有值） */
 type InputValueFiniteNumericRange = [number, number];
+/** 每个选项的显示文案 */
+type InputValueLabel = string | { text: string; isHtml?: boolean; desc?: string };
 /** 枚举值集合：值 → 显示文案（用于下拉类输入） */
-type InputValueSet = Record<number, string | { text: string; desc?: string }>;
+type InputValueSet = Record<number, InputValueLabel>;
+/** 字符串键的取值集（多选复选框组用，键即写入配置的值） */
+type InputValueTextSet = Record<string, InputValueLabel>;
 /** 输入范围：数值区间或枚举值集合 */
 type InputValueRange = InputValueNumericRange | InputValueSet;
 
@@ -1954,6 +2025,12 @@ interface InputSuggestion {
   alias?: string[];
   /** 是否强制对 {@link text} 中出现的非法字符转义 */
   noEscape?: boolean;
+  /**
+   * 是否强制以 HTML 格式渲染 {@link text}。
+   *
+   * @warning 这将令文本失去匹配高亮！
+   */
+  isHtml?: boolean;
 }
 /** 候选的简写形式：允许直接写字符串（等价于 `{ value }`），`onInitSuggestion` 返回时会统一规范化 */
 type InputSimplifiedSuggestion = InputSuggestion | string;
@@ -1981,7 +2058,7 @@ interface InputControlRef<T> {
 }
 
 interface InputLimit {
-  readonly type: import("../config/ConfigUtils").InputType;
+  readonly type: InputType;
   readonly range?: InputValueRange;
 }
 
@@ -2006,7 +2083,7 @@ interface InputValidInfo<T> {
 interface ConfigOption extends InputOption {
   readonly title: string;
   readonly description: string;
-  readonly permission: import("../config/ConfigUtils").Permission;
+  readonly permission: Permission;
   readonly suggestion?: InputSimplifiedSuggestion[];
 }
 
@@ -2151,7 +2228,7 @@ type ModalBroadcastRecord = {
 }[keyof ModalTypeTypes];
 
 /** 某个弹窗类型的 payload 类型：取其 `option` 字段（各弹窗类自行声明，如 `NewVerificationModalOption`） */
-type ModalOption<T> = T["option"];
+type ModalOption<T extends import("../modal/ModalType.ts").ModalType> = T["option"];
 
 /**
  * 跨标签页请求提示记录。
@@ -2252,14 +2329,24 @@ interface JsonFrameTool {
 }
 
 interface ItemJsonFrameConfig {
+  /** 要爬取的目标模组 ID */
   classID: number;
+  /** 要爬取的资料类型 ID */
   typeID: number;
+  /** 是否启用了「访问潜在资料」 */
   infer: boolean;
+  /** 是否启用了「保存完整数据」 */
   getall: boolean;
+  /** 是否启用了「保存物品图标」 */
   geticon: boolean;
 }
 
 interface ItemJsonFrameApplication {
+  rate: {
+    value: number;
+    text: string;
+  };
+  time: number;
   user: string;
   pid: number;
   name: string;
@@ -2275,34 +2362,56 @@ interface RecipeJsonFrameGuiBound {
 
 type JsonStorage<T extends TableAcceptable> = Record<string, T[]>;
 
-interface AppRequest {
+/** 队列里的一个 HTTP 请求：只带 `GM_xmlhttpRequest` 的配置，由 `WebRequestQueue` 负责派发 */
+interface WebRequest {
   config: import("$").GmXmlhttpRequestOption<"text", unknown>;
 }
-type RequestList = AppRequest[];
 
-interface RequestResult {
+/** 单个任务的回收结果：静态队列按下标对齐写回，动态队列按成功顺序追加 */
+interface RequestResult<R> {
+  /** 请求在 `queue` 中的下标（动态队列里只反映派发时的窗口下标，仅供参考） */
   index?: number;
+  /** 请求是否成功拿到响应并解析出结果；失败项不会被回收进 `results` */
   success?: boolean;
-  // 网络通信牛逼
-  // eslint-disable-next-line
-  value?: any;
+  /** {@link WebRequestQueue.onCallback} 的返回值；解析不出有效内容时为 `null` */
+  value: R | null;
 }
 
-interface RequestQueueExecution {
-  // 网络通信牛逼
-  // eslint-disable-next-line
-  [key: string]: any;
+/** 一次运行的执行现场：`WebRequestQueue` 会把它整体备份到 GM 存储，恢复时再拍平回来 */
+interface RequestQueueExecution<T, R, C> {
+  /** 当前正在飞的请求索引集合 */
   runningIndex: Set<number>;
-  queue: RequestList;
-  results: RequestResult[];
+  /** 需要处理的所有请求 */
+  queue: T[];
+  /** 已经处理完成的请求结果 */
+  results: RequestResult<R>[];
+  /** 派发游标：已处理过的格数（含空槽）；动态队列每轮派发前归零 */
   progress: number;
+  /** 子类上下文：启动前由子类提供（或 `runTasks` 传入），随备份一起持久化 */
+  ctx: C;
 }
 
-type RequestQueuePreExecution = Partial<RequestQueueExecution>;
-
-type RequestQueueBackup = Omit<RequestQueueExecution, "runningIndex"> & {
+/** 落盘形态的现场：`runningIndex` 是 `Set`，JSON 化时拍平成数组，恢复时再还原 */
+type RequestQueueBackup<T, R, C> = Omit<RequestQueueExecution<T, R, C>, "runningIndex"> & {
   runningIndex: number[];
 };
+
+interface Attitude {
+  /** 脚本内部使用的类型标识（与站点 `data-type` 一致） */
+  type: string;
+  /** 站点显示的中文名（`li` 的 `title`） */
+  name: string;
+  /** FontAwesome 图标类名（不含 `fa`/`fas` 前缀拼接，直接匹配 `class` 字符串里的片段） */
+  iconClass: string;
+  /**
+   * 根据情绪表达和含义对表态的分类。
+   * - `"positive"`: 正面表态，收到时会提醒
+   * - `"neutral"`: 中性表态，收到时会提醒（其中部分表态在百科曾经的某次调整之前不会），
+   *   但是其含义可能存在争议
+   * - `"negative"`: 负面表态，收到时不会提醒
+   */
+  category: "positive" | "neutral" | "negative";
+}
 
 /** 一条短评的自定义表态聚合结果 */
 interface AttitudeRecord {

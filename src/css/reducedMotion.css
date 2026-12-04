@@ -83,9 +83,8 @@
   #verify-window .common-text img.mcmodder-compare-icon,
   #mcmodder-verify-window .common-text img.mcmodder-compare-icon,
 
-  /* 滑块、右键菜单、折叠箭头、折叠容器 */
+  /* 滑块、折叠箭头、折叠容器 */
   .mcmodder-slider-tap,
-  .mcmodder-contextmenu,
   .mcmodder-collapsible-header:after,
   .mcmodder-dropdown-container:after,
   .mcmodder-interpolate-container,
