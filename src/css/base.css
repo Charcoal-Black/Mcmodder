@@ -3541,3 +3541,70 @@ body .top-main .info .more-info .separate-li {
     url("//at.alicdn.com/t/font_1079461_j8razwnawwc.ttf") format("truetype"),
     url("//at.alicdn.com/t/font_1079461_j8razwnawwc.svg#iconfont") format("svg");
 }
+.day,
+.person {
+  background-color: var(--mcmodder-color-background-dark1);
+  border-color: var(--mcmodder-color-background-dark2);
+}
+.day.selected {
+  background-color: var(--mcmodder-color-primary-background);
+  border-color: var(--mcmodder-color-primary);
+}
+.day.today .date-num {
+  background-color: var(--mcmodder-color-primary-dark1);
+}
+.more {
+  background-color: var(--mcmodder-color-background);
+  color: var(--mcmodder-color-text-dark1);
+}
+.person {
+  border-color: var(--mcmodder-color-background-dark2);
+}
+.person-info a {
+  color: var(--mcmodder-color-text);
+}
+.day:hover,
+.person:hover {
+  background-color: var(--mcmodder-color-accent-background);
+  border-color: var(--mcmodder-color-accent);
+}
+.stats {
+  border-color: transparent;
+}
+.stat-card b {
+  color: var(--mcmodder-color-text-dark1);
+}
+.stat-card,
+.up-card,
+.month-nav,
+.calendar-modal {
+  background-color: var(--mcmodder-color-background);
+}
+.avatar {
+  border-color: var(--mcmodder-color-background);
+}
+.up-card .date {
+  color: var(--mcmodder-color-text-dark1);
+}
+.up-card .days,
+.week-head div,
+.day-count {
+  color: var(--mcmodder-color-text-dark2);
+}
+#calendar-prev,
+#calendar-next,
+#calendar-picker-prev-y,
+#calendar-picker-next-y {
+  border-color: var(--mcmodder-color-background);
+}
+.month-grid button {
+  color: var(--mcmodder-color-text-dark1);
+  background-color: var(--mcmodder-color-background-dark1);
+  border-color: var(--mcmodder-color-background-dark2);
+}
+.month-grid button.cur {
+  background-color: var(--mcmodder-color-primary-transparent1);
+}
+.month-grid button:hover {
+  background-color: var(--mcmodder-color-accent-transparent1);
+}
