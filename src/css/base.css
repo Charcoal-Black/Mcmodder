@@ -950,41 +950,6 @@ body:not(.view),
     width 0.6s ease,
     margin 0.6s ease;
 }
-.mcmodder-changelog-cover {
-  width: 100%;
-  background-image: url("https://s21.ax1x.com/2025/01/05/pE9Avh4.jpg");
-  display: inline-block;
-  height: 200px;
-  background-position-y: 100%;
-  background-size: 100%;
-  position: relative;
-}
-.mcmodder-changelog-title {
-  position: absolute;
-  bottom: 1em;
-  right: 0;
-  color: white;
-  text-shadow: 3px 3px 1px var(--mcmodder-color-text-shadow-strong);
-  font-size: 1.875em;
-}
-.mcmodder-changelog-subtitle {
-  position: absolute;
-  bottom: 0.7em;
-  right: 0.5em;
-  color: white;
-}
-.mcmodder-changelog-content {
-  max-height: 300px;
-  overflow: scroll;
-  text-align: left;
-  font-size: 14px;
-}
-.mcmodder-changelog li {
-  margin-left: 2em;
-}
-.mcmodder-changelog ul li {
-  list-style-type: disc;
-}
 .mcmodder-presubmit-editor {
   width: 100%;
 }
