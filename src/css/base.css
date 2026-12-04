@@ -3608,3 +3608,6 @@ body .top-main .info .more-info .separate-li {
 .month-grid button:hover {
   background-color: var(--mcmodder-color-accent-transparent1);
 }
+#calendar-picker-mask {
+  z-index: 501;
+}
