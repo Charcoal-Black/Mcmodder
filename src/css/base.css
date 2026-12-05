@@ -3541,54 +3541,86 @@ body .top-main .info .more-info .separate-li {
     url("//at.alicdn.com/t/font_1079461_j8razwnawwc.ttf") format("truetype"),
     url("//at.alicdn.com/t/font_1079461_j8razwnawwc.svg#iconfont") format("svg");
 }
-.day,
-.person {
+/* 寿星日历（/tools/birthday/）。规则原先为裸选择器，.day/.more/.person/.stats/
+   .avatar 等是全站通用类，会把排行榜「更多」等链接误染成背景色（issue #144），
+   故全部限定在本页根容器内；日格/人物由 birthday.js 渲染进 .tools-birthday-layout，
+   统计卡在 .tools-birthday-top，即将生日在 .tools-birthday-upcoming，月份选择器在
+   .calendar-modal。 */
+:is(
+  :is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal) .day,
+  :is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+    .person
+) {
   background-color: var(--mcmodder-color-background-dark1);
   border-color: var(--mcmodder-color-background-dark2);
 }
-.day.selected {
+:is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .day.selected {
   background-color: var(--mcmodder-color-primary-background);
   border-color: var(--mcmodder-color-primary);
 }
-.day.today .date-num {
+:is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .day.today
+  .date-num {
   background-color: var(--mcmodder-color-primary-dark1);
 }
-.more {
+:is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal) .more {
   background-color: var(--mcmodder-color-background);
   color: var(--mcmodder-color-text-dark1);
 }
-.person {
-  border-color: var(--mcmodder-color-background-dark2);
-}
-.person-info a {
+:is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .person-info
+  a {
   color: var(--mcmodder-color-text);
 }
-.day:hover,
-.person:hover {
+:is(
+  :is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal) .day,
+  :is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+    .person
+):hover {
   background-color: var(--mcmodder-color-accent-background);
   border-color: var(--mcmodder-color-accent);
 }
-.stats {
+:is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal) .stats {
   border-color: transparent;
 }
-.stat-card b {
+:is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .stat-card
+  b {
   color: var(--mcmodder-color-text-dark1);
 }
-.stat-card,
-.up-card,
-.month-nav,
+:is(
+  :is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+    .stat-card,
+  :is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+    .up-card,
+  :is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+    .month-nav
+),
 .calendar-modal {
   background-color: var(--mcmodder-color-background);
 }
-.avatar {
+:is(
+  :is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+    .avatar
+) {
   border-color: var(--mcmodder-color-background);
 }
-.up-card .date {
+:is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .up-card
+  .date {
   color: var(--mcmodder-color-text-dark1);
 }
-.up-card .days,
-.week-head div,
-.day-count {
+:is(
+    :is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+      .up-card
+  )
+  .days,
+:is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .week-head
+  div,
+:is(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .day-count {
   color: var(--mcmodder-color-text-dark2);
 }
 #calendar-prev,
@@ -3597,15 +3629,15 @@ body .top-main .info .more-info .separate-li {
 #calendar-picker-next-y {
   border-color: var(--mcmodder-color-background);
 }
-.month-grid button {
+.calendar-modal .month-grid button {
   color: var(--mcmodder-color-text-dark1);
   background-color: var(--mcmodder-color-background-dark1);
   border-color: var(--mcmodder-color-background-dark2);
 }
-.month-grid button.cur {
+.calendar-modal .month-grid button.cur {
   background-color: var(--mcmodder-color-primary-transparent1);
 }
-.month-grid button:hover {
+.calendar-modal .month-grid button:hover {
   background-color: var(--mcmodder-color-accent-transparent1);
 }
 #calendar-picker-mask {
