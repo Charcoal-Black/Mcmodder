@@ -77,13 +77,13 @@ html:not(.dark) .mcmodder-format-color {
   text-decoration: line-through underline;
 }
 .mcmodder-format-obfuscated {
-  background-color: var(--mcmodder-tca3);
+  background-color: var(--mcmodder-color-primary-transparent2);
 }
 .mcmodder-format-formatter {
   opacity: 0.5;
 }
 .mcmodder-format-placeholder {
-  background-color: var(--mcmodder-tca3);
+  background-color: var(--mcmodder-color-primary-transparent2);
 }
 :root {
   /* 中文显式回退到无衬线：Firefox 下 monospace 泛型的 CJK 回退是宋体系（衬线、
@@ -337,7 +337,8 @@ body .uknowtoomuch:hover {
 .center-item-popover-title,
 .sweet-alert h2,
 .version-content-right .title .name,
-.name-list .name-setmain {
+.name-list .name-setmain,
+.tools-list li a .title {
   color: var(--mcmodder-color-text-dark1);
 }
 .class_block .left .list .frame,
@@ -434,7 +435,8 @@ body .copyleft a:hover,
 .common-center .links a:hover .icon i,
 .version-content-right .title .tools span a:hover,
 .name-setmain:hover,
-.pointer:hover {
+.pointer:hover,
+.tools-list li a:hover .title {
   color: var(--mcmodder-color-accent-dark2);
 }
 .recent-buttons .refresh,
@@ -495,6 +497,7 @@ a.text-danger:hover {
   color: var(--mcmodder-color-text-dark3) !important;
 }
 th,
+blockquote,
 .common-text table th,
 .bootstrap-select .no-results,
 .progress,
@@ -550,7 +553,10 @@ body .top-main .pulldown .top_content,
 .edit-dataverify-frame,
 .common-center .item-skip-list fieldset,
 .comment-row .comment-delimiter,
-.version-content-right .content {
+.version-content-right .content,
+.tools-list li i,
+.tctool-aspect-list > li,
+.tctool-aspect-list > li.unavail {
   border-color: var(--mcmodder-color-background-dark2);
 }
 .news_block .left .text #random_refresh,
@@ -1599,6 +1605,7 @@ footer,
 .rank-head-frame,
 .rank-list-frame,
 .common-center .center > div:not(.right, .logreg-frame),
+.common-center .center > section:not(.right, .logreg-frame),
 .author-row > div:not(.dropdown),
 .donate-frame > *:not(hr),
 .center > fieldset,
@@ -1663,7 +1670,10 @@ body > .container > *,
 .webui-popover-content,
 .page-header,
 .table-hover > tbody > tr:hover,
-.table-striped > tbody > tr:nth-of-type(n):hover {
+.table-striped > tbody > tr:nth-of-type(n):hover,
+.day,
+.person,
+.up-card {
   background-color: var(--mcmodder-color-background-transparent);
 }
 #edui1 {
@@ -3312,7 +3322,9 @@ body .top-main .navs .app-url .li .text,
 .server-list-filter .filter-checkbox-group .checkbox,
 .server-online-index .server-online-list li,
 .score-frame .score-block .text,
-.sweet-alert p {
+.sweet-alert p,
+.tools-list li a .content,
+.tools-list li a:hover .content {
   color: var(--mcmodder-color-text-dark2);
 }
 .class-menu-page,
@@ -3541,19 +3553,10 @@ body .top-main .info .more-info .separate-li {
     url("//at.alicdn.com/t/font_1079461_j8razwnawwc.ttf") format("truetype"),
     url("//at.alicdn.com/t/font_1079461_j8razwnawwc.svg#iconfont") format("svg");
 }
-/* 寿星日历（/tools/birthday/）。规则原先为裸选择器，.day/.more/.person/.stats/
-   .avatar 等是全站通用类，会把排行榜「更多」等链接误染成背景色（issue #144），
-   故全部限定在本页根容器内；日格/人物由 birthday.js 渲染进 .tools-birthday-layout，
-   统计卡在 .tools-birthday-top，即将生日在 .tools-birthday-upcoming，月份选择器在
-   .calendar-modal。 */
-:where(
-  :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
-    .day,
-  :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
-    .person
-) {
-  background-color: var(--mcmodder-color-background-dark1);
-  border-color: var(--mcmodder-color-background-dark2);
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal) .day,
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .person {
+  border-color: transparent;
 }
 :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
   .day.selected {
@@ -3572,15 +3575,16 @@ body .top-main .info .more-info .separate-li {
 }
 :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
   .person-info
+  a,
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .up-card
   a {
   color: var(--mcmodder-color-text);
 }
-:where(
-  :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
-    .day,
-  :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
-    .person
-):hover {
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .day:hover,
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .person:hover {
   background-color: var(--mcmodder-color-accent-background);
   border-color: var(--mcmodder-color-accent);
 }
@@ -3593,21 +3597,15 @@ body .top-main .info .more-info .separate-li {
   b {
   color: var(--mcmodder-color-text-dark1);
 }
-:where(
-  :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
-    .stat-card,
-  :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
-    .up-card,
-  :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
-    .month-nav
-),
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .stat-card,
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .month-nav,
 .calendar-modal {
   background-color: var(--mcmodder-color-background);
 }
-:where(
-  :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
-    .avatar
-) {
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .avatar {
   border-color: var(--mcmodder-color-background);
 }
 :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
@@ -3615,10 +3613,8 @@ body .top-main .info .more-info .separate-li {
   .date {
   color: var(--mcmodder-color-text-dark1);
 }
-:where(
-    :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
-      .up-card
-  )
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .up-card
   .days,
 :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
   .week-head
@@ -3646,4 +3642,39 @@ body .top-main .info .more-info .separate-li {
 }
 #calendar-picker-mask {
   z-index: 501;
+}
+.tools-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: var(--mcmodder-width-padding-2);
+}
+.tools-list li {
+  width: 100%;
+  margin-bottom: 0;
+}
+.tools-list li a {
+  height: 100%;
+  padding: var(--mcmodder-width-padding-3);
+}
+.tools-list li span {
+  max-width: initial;
+}
+.ui-widget-content {
+  background-color: var(--mcmodder-color-background);
+  color: var(--mcmodder-color-text);
+}
+.ui-widget-header {
+  background-color: var(--mcmodder-color-background-dark1);
+  color: var(--mcmodder-color-text);
+}
+.ui-dialog-titlebar-close {
+  filter: invert(100%);
+}
+#tctool-aspect-used-list {
+  border-top-color: var(--mcmodder-color-background-dark2);
+}
+.tctool-aspect-list > li.unavail {
+  background-color: var(--mcmodder-color-background-dark2);
+  color: var(--mcmodder-color-text-dark2);
+  opacity: 0.65;
 }

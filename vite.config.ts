@@ -49,7 +49,6 @@ const userscriptMeta = {
     "https://www.mcmod.cn/v2/*",
     "https://play.mcmod.cn/add/*",
     "https://www.mcmod.cn/tools/cbcreator/*",
-    "https://www.mcmod.cn/tools/tctool/*",
     "https://www.mcmod.cn/tools/achievements/*",
     "https://www.mcmod.cn/tools/almanacs/*",
     "https://www.mcmod.cn/tools/secretcode/*",

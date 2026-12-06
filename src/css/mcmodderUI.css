@@ -91,6 +91,18 @@
 .btn-light:not(:disabled):not(.disabled):focus {
   color: var(--mcmodder-color-accent-dark2);
 }
+.btn-success:not(:disabled):not(.disabled):active,
+.btn-success:not(:disabled):not(.disabled):focus {
+  color: var(--mcmodder-color-success-dark2);
+}
+.btn-warning:not(:disabled):not(.disabled):active,
+.btn-warning:not(:disabled):not(.disabled):focus {
+  color: var(--mcmodder-color-warning-dark2);
+}
+.btn-danger:not(:disabled):not(.disabled):active,
+.btn-danger:not(:disabled):not(.disabled):focus {
+  color: var(--mcmodder-color-danger-dark2);
+}
 .dropdown-menu > .active > a,
 .dropdown-menu > .active > a:hover,
 .dropdown-menu > .active > a:focus {
@@ -144,7 +156,8 @@ body > .content,
 .common-comment-block .comment-title,
 .mcmodder-title,
 .modal-title,
-.tools-title {
+.tools-title,
+.tools-birthday-upcoming > div:first-child {
   text-decoration: underline 4px var(--mcmodder-color-primary);
   text-underline-position: under;
   position: relative;
@@ -779,6 +792,7 @@ body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
 .rank-head-frame,
 .rank-list-frame,
 .common-center .center > div:not(.right, .logreg-frame),
+.common-center .center > section:not(.right, .logreg-frame),
 .author-row > div:not(.dropdown),
 .donate-frame > *:not(hr),
 .center > fieldset,
@@ -860,6 +874,12 @@ body > .container > *,
 .btn {
   border-radius: var(--mcmodder-width-radius);
   padding: 0.1em var(--mcmodder-width-padding-2);
+  box-shadow: var(--mcmodder-color-box-shadow) 0px 2px 4px 0px;
+}
+.day,
+.person,
+.up-card {
+  border-radius: var(--mcmodder-width-radius);
   box-shadow: var(--mcmodder-color-box-shadow) 0px 2px 4px 0px;
 }
 #edui1 {
