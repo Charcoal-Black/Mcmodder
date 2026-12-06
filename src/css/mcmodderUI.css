@@ -607,6 +607,7 @@ body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
 .mcmodder-favuser .avatar {
   width: 50px;
   height: 50px;
+  border: none;
 }
 .mcmodder-favuser .avatar img {
   width: 100%;
@@ -676,28 +677,33 @@ body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
 }
 .user-fav .avatar {
   position: relative;
+  overflow: initial;
 }
 .user-fav .avatar img {
   border: 2px solid var(--mcmodder-color-primary);
 }
-.mcmodder-favuser .user-fav .avatar:before {
+.mcmodder-favuser-avatar {
+  position: relative;
+}
+.mcmodder-favuser-avatar:before {
   position: absolute;
   right: 0;
   font-family: FontAwesome;
   z-index: 1;
+  font-size: 14px;
 }
-.mcmodder-favuser.pin .user-fav .avatar:before {
+.mcmodder-favuser-avatar.pin:before {
   top: -0.4em;
   content: "\f08d";
   color: var(--mcmodder-color-primary);
   transform: rotate(45deg);
 }
-.mcmodder-favuser.star .user-fav .avatar:before {
+.mcmodder-favuser-avatar.star:before {
   top: -0.2em;
   content: "\f005";
   color: gold;
 }
-.mcmodder-favuser.heart .user-fav .avatar:before {
+.mcmodder-favuser-avatar.heart:before {
   top: -0.2em;
   content: "\f004";
   color: #f55;

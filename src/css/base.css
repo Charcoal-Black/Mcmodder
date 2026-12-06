@@ -3620,8 +3620,37 @@ body .top-main .info .more-info .separate-li {
   .week-head
   div,
 :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
-  .day-count {
+  .day-count,
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .person-info
+  .meta,
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .side-sub {
   color: var(--mcmodder-color-text-dark2);
+}
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .avatar {
+  overflow: initial;
+}
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .avatar
+  img {
+  border-radius: 50%;
+  aspect-ratio: 1; /* 吓哭了，为什么百科早期允许上传非 1:1 的头像（ */
+}
+.people-list .user-fav {
+  background-color: var(--mcmodder-color-primary-background);
+  border-color: var(--mcmodder-color-primary);
+  border-width: 2px;
+}
+.people-list .user-recent {
+  position: relative;
+}
+.people-list .user-recent .person-info .name::after {
+  font-family: FontAwesome;
+  color: var(--mcmodder-color-background-dark3);
+  content: "\f017";
+  font-weight: normal;
 }
 #calendar-prev,
 #calendar-next,

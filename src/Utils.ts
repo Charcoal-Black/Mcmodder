@@ -821,6 +821,45 @@ export class Utils {
     return `https://center.mcmod.cn/${id}/`;
   }
 
+  /**
+   * 按「收藏优先、最近串门次数次之」的优先级合并用户 uid 列表。
+   *
+   * 收藏用户按 `userFavList` 原顺序排在前面，最近串门过的用户按访问次数由多到少追加在后；
+   * 自身账号（`myProfileList`）与重复的 uid 会被剔除。
+   *
+   * @param userFavList 收藏用户 uid 列表。
+   * @param recentlyVisited 最近串门记录（同一 uid 可重复出现，表示访问次数）。
+   * @param myProfileList 自身账号 uid 列表。
+   */
+  static getOrderedUserList(
+    userFavList: number[],
+    recentlyVisited: number[],
+    myProfileList: number[],
+  ) {
+    const userRecentMap: Map<number, number> = new Map();
+    recentlyVisited.forEach((id) => {
+      const count = userRecentMap.get(id);
+      userRecentMap.set(id, count ? count + 1 : 1);
+    });
+    const userRecentCountList: { id: number; count: number }[] = [];
+    userRecentMap.forEach((count, id) => {
+      userRecentCountList.push({ id: id, count: count });
+    });
+    const userRecentList = userRecentCountList.sort((a, b) => b.count - a.count).map((e) => e.id);
+    return [...new Set(userFavList.concat(userRecentList))].filter(
+      (e) => !myProfileList.includes(e),
+    );
+  }
+
+  /**
+   * 收藏用户头像的图标样式类名，与设置项 `favUserDisplayStyle` 的取值一一对应。
+   *
+   * @param style `favUserDisplayStyle` 的取值（0 星标 / 1 图钉 / 2 爱心），越界时回退为 0。
+   */
+  static getFavUserAvatarIcon(style: number) {
+    return ["star", "pin", "heart"][style] ?? "star";
+  }
+
   /** 生成新窗口打开的目标 `<a>` 元素，文本缺省为 URL 本身 */
   static URLToAnchor(url: string, text?: string) {
     return $("<a>")
