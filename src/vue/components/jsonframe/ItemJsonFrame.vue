@@ -1213,6 +1213,16 @@ function convertToImportableFormat(data: Partial<Item>) {
         entry[key] = value;
     }
   }
+  // IRR（及其前身 IR）沿用 1.12 的「损耗值」语义：maxDurability = getMaxDamage() + 1，
+  // 带 metadata 的行只可能来自 1.12 系导出器，导入时据此回退一位（见
+  // Utils.normalizeExportedItem 末尾）。导出若原样回写已还原的耐久且保留 metadata，
+  // 重导入会再次命中该回退——每轮「导出→导入」循环耐久递减且永不收敛（真实 IC2
+  // 全量导出三轮循环 646 行全部中招）。这里对 metadata 行回写损耗值形态（+1），与
+  // 导入侧 −1 互逆：重导入字节稳定，导出文件也回到 IRR 文件惯例（游戏侧工具生态
+  // 按此约定读写）。仅数值形态回写；metadata / maxDurability 为空串（缺席投影）的
+  // 行不碰，与导入侧 toNumber 的缺席语义对称。
+  if (typeof entry.metadata === "number" && typeof entry.maxDurability === "number")
+    entry.maxDurability += 1;
   return entry as unknown as Item;
 }
 
