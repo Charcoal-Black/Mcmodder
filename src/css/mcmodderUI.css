@@ -1070,6 +1070,29 @@ body .edui-default .edui-editor-toolbarboxinner {
 .center-main.favorite .favorite-fold-list a.active span {
   color: inherit;
 }
+.center-sub-menu ul {
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 740px) {
+  .center-sub-menu {
+    position: static;
+    width: 100%;
+    margin-bottom: var(--mcmodder-width-padding-2);
+  }
+  .center-sub-menu ul {
+    flex-direction: row;
+    gap: var(--mcmodder-width-padding-3);
+    width: 100%;
+    overflow-x: auto;
+  }
+  .center-sub-menu li {
+    text-wrap: nowrap;
+  }
+  .center-main.menuarea {
+    margin-left: inherit;
+  }
+}
 .modlist-filter-block ul:not(.common-class-category) li.main span,
 .center-item-popover-b {
   background: linear-gradient(45deg, var(--mcmodder-color-primary), var(--mcmodder-color-accent));
