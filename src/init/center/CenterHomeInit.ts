@@ -1,4 +1,5 @@
 import { GM_cookie } from "$";
+import { watch } from "vue";
 import { AdvancementID } from "../../advancement/AdvancementUtils";
 import { Utils } from "../../Utils";
 import { Values } from "../../Values";
@@ -52,7 +53,7 @@ export class CenterHomeInit extends CenterBaseInit {
     };
   }
 
-  private addUserBlacklist(uid: number) {
+  private toggleUserBlacklist(uid: number) {
     const userBlacklist = this.configs.getSettingsAsNumberList("userBlacklist") ?? [];
     if (userBlacklist.includes(uid)) {
       this.configs.setSettings("userBlacklist", userBlacklist.filter((e) => e != uid).join(","));
@@ -64,7 +65,7 @@ export class CenterHomeInit extends CenterBaseInit {
     }
   }
 
-  private addUserFavlist(uid: number) {
+  private toggleUserFavlist(uid: number) {
     if (!this.center.pageProfile) {
       throw new Error("当前页面的用户档案数据尚未初始化...");
     }
@@ -349,11 +350,11 @@ export class CenterHomeInit extends CenterBaseInit {
     // 用户收藏&屏蔽
     if (!this.center.isMyPage()) {
       $("div.bbs-link").append(`
-        <p align="right"><a id="mcmodder-user-favlist" class="mcmodder-slim-light">收藏该用户</a></p>
-        <p align="right"><a id="mcmodder-user-blacklist" class="mcmodder-slim-danger">屏蔽该用户</a></p>
+        <p align="right"><a id="mcmodder-user-favlist" class="mcmodder-slim-light" /></p>
+        <p align="right"><a id="mcmodder-user-blacklist" class="mcmodder-slim-danger" /></p>
       `);
-      $("#mcmodder-user-favlist").click(() => this.addUserFavlist(this.center.getPageUID()));
-      $("#mcmodder-user-blacklist").click(() => this.addUserBlacklist(this.center.getPageUID()));
+      $("#mcmodder-user-favlist").click(() => this.toggleUserFavlist(this.center.getPageUID()));
+      $("#mcmodder-user-blacklist").click(() => this.toggleUserBlacklist(this.center.getPageUID()));
 
       if (this.configs.getSettings("rememberVisited") && age >= 7) {
         let recentlyVisited =
@@ -366,6 +367,27 @@ export class CenterHomeInit extends CenterBaseInit {
         this.configs.setAllProfile(this.center.pageProfile!, this.center.getPageUID());
       }
     }
+
+    // 响应式更新按钮文案
+    (
+      [
+        ["userFavList", "favlist", "收藏"],
+        ["userBlacklist", "blacklist", "屏蔽"],
+      ] as const
+    ).forEach((params) => {
+      watch(
+        () => this.configs.getSettingsRefAsNumberList(params[0]).value,
+        (userList) => {
+          const btn = $(`#mcmodder-user-${params[1]}`);
+          if (userList.includes(this.center.getPageUID())) {
+            btn.text(`取消${params[2]}该用户`);
+          } else {
+            btn.text(`${params[2]}该用户`);
+          }
+        },
+        { immediate: true },
+      );
+    });
   }
 
   private editChartInit() {
