@@ -6,7 +6,7 @@ export class CenterRankInit extends CenterBaseInit {
     let level = 1;
     const s = newExp;
     while (newExp - Values.expRequisition[level] >= 0) newExp -= Values.expRequisition[level++];
-    let progress = Math.round((newExp / Values.expRequisition[level]) * 100);
+    let progress = Math.floor((newExp / Values.expRequisition[level]) * 100);
     const expToNextLevel = Values.expRequisition[level] - newExp;
     if (level <= Values.maxLevel) {
       $(".lv-title span:nth-child(2)").html(
@@ -24,7 +24,7 @@ export class CenterRankInit extends CenterBaseInit {
     );
     $(".lv-title span:nth-child(5)").html(`总经验: ${s.toLocaleString()} Exp`);
     $(".lv-bar .progress-bar").attr({
-      style: `width: ${progress}%;`,
+      style: `clip-path: inset(0 ${100 - progress}% 0 0);`,
       "aria-valuenow": progress,
     });
     $(".lv-bar .per").html(progress + "%");
@@ -158,5 +158,8 @@ export class CenterRankInit extends CenterBaseInit {
         disabled: "disabled",
         placeholder: "需要从主页获取数据..",
       });
+
+    // 从原生的 `width` 统一到目前使用的 `clip-path`
+    this.refreshExpBar(totalExp);
   }
 }

@@ -379,6 +379,8 @@ body .header-layer {
 .center-content.lv-info .lv-bar .progress-bar,
 #mcmodder-progress {
   background: linear-gradient(90deg, var(--mcmodder-color-primary), var(--mcmodder-color-accent));
+  width: 100%;
+  transition: clip-path 0.6s ease;
 }
 .common-center .right .class-info .class-info-left .author li {
   height: 60px;
