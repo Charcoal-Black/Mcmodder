@@ -185,7 +185,12 @@ export class ConfigRepository {
     const config = this.get(item, key);
     if (config === undefined) return undefined;
     if (typeof config === "string") {
-      return config.replaceAll(" ", "").split(",").map(Number);
+      // 空字符串与末尾逗号分隔出的空项不是 0，需要丢掉
+      return config
+        .replaceAll(" ", "")
+        .split(",")
+        .filter((value) => value !== "")
+        .map(Number);
     }
     return (config as (number | string)[] | undefined)?.map(Number);
   }
@@ -210,7 +215,11 @@ export class ConfigRepository {
     return computed(() => {
       const value = (ref.value as Required<AppStorage>[T] | undefined)?.[key];
       if (typeof value === "string") {
-        return value.replaceAll(" ", "").split(",").map(Number);
+        return value
+          .replaceAll(" ", "")
+          .split(",")
+          .filter((id) => id !== "")
+          .map(Number);
       }
       return (value as (number | string)[] | undefined)?.map(Number) ?? [];
     });
@@ -577,7 +586,9 @@ export class ConfigRepository {
       managers,
       developers,
     };
-    Utils.deleteEmptyProperties(profile);
+    // `birthday` 的 `null` 表示「已获取，但用户未设置 / 未公开」，是有效信息，不能被当作空字段删掉
+    // 因此这里不使用 `Utils.deleteEmptyProperties`
+    Utils.deleteUndefinedProperties(profile);
     return profile;
   }
   /**

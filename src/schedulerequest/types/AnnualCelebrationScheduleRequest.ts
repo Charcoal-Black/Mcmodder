@@ -80,13 +80,15 @@ export class AnnualCelebrationScheduleRequest extends ScheduleRequestType {
       this.configs.setProfile("annualCelebration", yr);
       if (yr < 5)
         badgeHint = `<br>微型${AnnualCelebrationScheduleRequest.badgeNameMap[yr]}心勋章 现已解锁申请！`;
-      let candles = "";
+      const candles: string[] = [];
       if (yr < 10) {
         for (let i = 0; i < 9; i++) {
           if (AnnualCelebrationScheduleRequest.candleMap[yr][i]) {
-            candles += `<i class="mcmodder-candle" style="top: ${
-              AnnualCelebrationScheduleRequest.candlePos[i][0]
-            }px; left: ${AnnualCelebrationScheduleRequest.candlePos[i][1]}px"></i>`;
+            candles.push(
+              `<i class="mcmodder-candle" style="top: ${
+                AnnualCelebrationScheduleRequest.candlePos[i][0]
+              }px; left: ${AnnualCelebrationScheduleRequest.candlePos[i][1]}px"></i>`,
+            );
           }
         }
       }
@@ -97,7 +99,7 @@ export class AnnualCelebrationScheduleRequest extends ScheduleRequestType {
             class="swal2-icon-text ${yr < 10 ? "mcmodder-cake" : "mcmodder-10th-cake"}"
             data-toggle="tooltip"
             data-original-title="蛋糕是个谎言 - ${yr.toLocaleString()} 周年限定"
-          >${candles}</span>
+          >${candles.join("")}</span>
           <h2 class="swal2-title">怕你忘啦</h2>
           今天是建号 ${yr.toLocaleString()} 周年！<br>
           百科感谢有你的一路陪伴~

@@ -2227,6 +2227,7 @@ body .arrow {
   position: absolute;
   background-image: url("https://i.mcmod.cn/editor/upload/20250802/1754100652_179043_shqU.png");
   background-size: cover;
+  image-rendering: pixelated;
 }
 .mcmodder-cake,
 .mcmodder-10th-cake {
@@ -2238,9 +2239,11 @@ body .arrow {
 }
 .mcmodder-cake {
   background-image: url("https://i.mcmod.cn/editor/upload/20250802/1754100170_179043_DWqe.png");
+  image-rendering: pixelated;
 }
 .mcmodder-10th-cake {
   background-image: url("https://i.mcmod.cn/editor/upload/20250802/1754102714_179043_nNzj.png");
+  image-rendering: pixelated;
 }
 .item-table-hover,
 .item-table-block .TableBlock,
@@ -3626,7 +3629,13 @@ body .top-main .info .more-info .separate-li {
   .person-info
   .meta,
 :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
-  .side-sub {
+  .side-sub,
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .empty-state
+  .cake,
+:where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
+  .empty-state
+  p {
   color: var(--mcmodder-color-text-dark2);
 }
 :where(.tools-birthday-top, .tools-birthday-layout, .tools-birthday-upcoming, .calendar-modal)
@@ -3639,10 +3648,12 @@ body .top-main .info .more-info .separate-li {
   border-radius: 50%;
   aspect-ratio: 1; /* 吓哭了，为什么百科早期允许上传非 1:1 的头像（ */
 }
-.people-list .user-fav {
+.people-list .user-fav,
+.people-list .user-my,
+.up-card.user-fav,
+.up-card.user-my {
   background-color: var(--mcmodder-color-primary-background);
-  border-color: var(--mcmodder-color-primary);
-  border-width: 2px;
+  border: 2px solid var(--mcmodder-color-primary);
 }
 .people-list .user-recent {
   position: relative;
@@ -3651,6 +3662,12 @@ body .top-main .info .more-info .separate-li {
   font-family: FontAwesome;
   color: var(--mcmodder-color-background-dark3);
   content: "\f017";
+  font-weight: normal;
+}
+.people-list .user-my .person-info .name::after {
+  font-family: FontAwesome;
+  color: var(--mcmodder-color-primary-dark1);
+  content: "\f2be";
   font-weight: normal;
 }
 #calendar-prev,

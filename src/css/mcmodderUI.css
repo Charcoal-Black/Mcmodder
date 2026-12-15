@@ -677,12 +677,28 @@ body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
 .mcmodder-favuser:not(.delete-mode) a:hover .nickname {
   color: var(--mcmodder-color-accent-dark1);
 }
-.user-fav .avatar {
+.user-fav .avatar,
+.user-fav.avatar,
+.user-my .avatar,
+.user-my.avatar {
   position: relative;
   overflow: initial;
 }
-.user-fav .avatar img {
+.user-fav .avatar img,
+.user-fav.avatar img,
+.user-my .avatar img,
+.user-my.avatar img {
   border: 2px solid var(--mcmodder-color-primary);
+}
+.tools-frame .user-fav .avatar,
+.tools-frame .user-fav.avatar,
+.tools-frame .user-my .avatar,
+.tools-frame .user-my.avatar {
+  border: none;
+}
+.tools-frame .avatar {
+  border-color: var(--mcmodder-color-background);
+  position: relative;
 }
 .mcmodder-favuser-avatar {
   position: relative;
@@ -693,6 +709,9 @@ body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
   font-family: FontAwesome;
   z-index: 1;
   font-size: 14px;
+}
+.has-birthday .mcmodder-favuser-avatar:before {
+  z-index: 0;
 }
 .mcmodder-favuser-avatar.pin:before {
   top: -0.4em;
@@ -709,6 +728,15 @@ body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
   top: -0.2em;
   content: "\f004";
   color: #f55;
+}
+.mcmodder-favuser-birthday {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  color: var(--mcmodder-color-accent-dark2);
+}
+.mcmodder-favuser-birthday-active {
+  color: gold;
 }
 .syntaxhighlighter {
   background-color: var(--mcmodder-color-background-transparent);

@@ -2,6 +2,7 @@ import { GM_addValueChangeListener, GM_deleteValue, GM_getValue, GM_setValue } f
 import { Mcmodder } from "../Mcmodder";
 import { Utils } from "../Utils";
 import { Values } from "../Values";
+import { BirthdayBlessingModal } from "./types/BirthdayBlessingModal";
 import { NewVerificationModal } from "./types/NewVerificationModal";
 
 /**
@@ -169,6 +170,8 @@ export class ModalBroadcaster {
     switch (record.type) {
       case "newVerification":
         return new NewVerificationModal(this.parent, record.payload);
+      case "birthdayBlessing":
+        return new BirthdayBlessingModal(this.parent, record.payload);
     }
   }
 

@@ -147,7 +147,7 @@ export class Utils {
   /** 写入 `_uuid` cookie（切换账号），返回是否写入成功 */
   static setUuidCookie(uuid: string | undefined, expirationDate?: number): Promise<boolean> {
     if (!uuid) {
-      console.warn("待写入的 `_uuid` cookie 为空，请先访问一次该账号的个人主页以记录登录信息。");
+      console.warn("待写入的 `_uuid` cookie 为空。");
       return Promise.resolve(false);
     }
     if (!Utils.supportCookieAPI()) {
@@ -307,10 +307,17 @@ export class Utils {
     return Utils.simpleDeepCopy(obj);
   }
 
+  /** 就地删除对象中值为 `undefined` 的属性 */
+  static deleteUndefinedProperties(obj: object) {
+    Utils.getKeys(obj).forEach((key) => {
+      if (obj[key] === undefined) delete obj[key];
+    });
+  }
+
   /** 就地删除对象中值为 `undefined`/`null`/`NaN` 的属性 */
   static deleteEmptyProperties(obj: object) {
     let val;
-    (Object.keys(obj) as (keyof typeof obj)[]).forEach((key) => {
+    Utils.getKeys(obj).forEach((key) => {
       val = obj[key];
       if (val === undefined || val === null || (typeof val === "number" && isNaN(val)))
         delete obj[key];
@@ -364,8 +371,17 @@ export class Utils {
    * @param profile 已取到的 `Profile` 对象。
    * @param showLv 是否在摘要中追加等级（`Lv.X`）。
    * @param plainText 为 true 时返回纯文本；为 false 时返回 HTML（登录到期状态会渲染为带样式的提示）。
+   * @param showBirthdayCountdown 已设置且距离生日的天数小于等于此值时，显示生日提醒
    */
-  static getProfileAbstract(profile: Profile, showLv = false, plainText = false) {
+  static getProfileAbstract(
+    profile: Profile,
+    options: {
+      showLv?: boolean;
+      plainText?: boolean;
+      showBirthdayCountdown?: number;
+    },
+  ) {
+    const { showLv, plainText, showBirthdayCountdown } = options;
     if (!Object.keys(profile).length) {
       const text = "用户信息获取失败...";
       return plainText ? text : `<span class="text-danger">${text}</span>`;
@@ -378,6 +394,17 @@ export class Utils {
       if (profile.expirationDate > Date.now())
         content.push(`登录信息 <span class="mcmodder-timer-pre" /> 后过期`);
       else content.push(`<span class="text-danger">登录信息已过期（须重新登录以刷新状态）</span>`);
+    }
+    if (profile.birthday && showBirthdayCountdown) {
+      const days = Utils.getDaysUntilBirthday(profile.birthday);
+      const text = Utils.getFormattedDate(profile.birthday, false);
+      if (days <= showBirthdayCountdown) {
+        if (days === 0) {
+          content.push(`今天 (${text}) 生日！`);
+        } else {
+          content.push(`${this.getCountdownText(days)} (${text}) 生日`);
+        }
+      }
     }
     return content.join(" · ");
   }
@@ -821,6 +848,17 @@ export class Utils {
     return `https://center.mcmod.cn/${id}/`;
   }
 
+  /** 生成社群个人中心页 URL */
+  static getBbsCenterURL(id: number) {
+    return `https://bbs.mcmod.cn/center/${id}/`;
+  }
+
+  /** 从个人中心链接（`//center.mcmod.cn/<uid>/`）中取出 UID，无法解析时返回 0 */
+  static getCenterUIDFromURL(url: string | undefined) {
+    const uid = Number(url?.split("//center.mcmod.cn/")[1]?.split("/")[0]);
+    return Number.isInteger(uid) && uid > 0 ? uid : 0;
+  }
+
   /**
    * 按「收藏优先、最近串门次数次之」的优先级合并用户 uid 列表。
    *
@@ -858,6 +896,44 @@ export class Utils {
    */
   static getFavUserAvatarIcon(style: number) {
     return ["star", "pin", "heart"][style] ?? "star";
+  }
+
+  /**
+   * 按种子散列出站点内置的默认头像（identicon）URL。
+   *
+   * 站点给没有头像的用户用的就是 `identicons/<两位字符>.jpg`（固定 36² = 1296 张），
+   * 这里用种子的散列值取出同样的两位字符：同一个种子（UID / 昵称）永远对应同一张图，
+   * 不会每次渲染都换一张。
+   *
+   * 散列用 FNV-1a 再做一轮位混合，避免相邻的 UID（末位只差 1）落到相邻的图案上。
+   *
+   * @param seed 散列种子，有 UID 时传 UID，否则传昵称。
+   */
+  static getIdenticonURL(seed: string | number) {
+    const dict = "abcdefghijklmnopqrstuvwxyz0123456789";
+    let hash = 2166136261;
+    for (const char of String(seed)) {
+      hash ^= char.charCodeAt(0);
+      hash = Math.imul(hash, 16777619);
+    }
+    hash ^= hash >>> 15;
+    hash = Math.imul(hash, 2246822507);
+    hash ^= hash >>> 13;
+    hash = Math.imul(hash, 3266489909);
+    hash ^= hash >>> 16;
+    const index = hash >>> 0;
+    const id = [index % dict.length, Math.floor(index / dict.length) % dict.length]
+      .map((digit) => dict.charAt(digit))
+      .join("");
+    return `https://www.mcmod.cn/static/public/images/identicons/${id}.jpg`;
+  }
+
+  /** 根据用户信息或已有的头像生成相应尺寸的缩略图 */
+  static getThumbnailOrIdenticonURL(avatar: Profile | string, uid: number, size = 60) {
+    const url = typeof avatar === "string" ? avatar : avatar.avatar;
+    if (!url) return this.getIdenticonURL(uid);
+    const ori = url.replace(/@\s+x\s+.jpg$/g, "");
+    return `${ori}@${size}x${size}.jpg`;
   }
 
   /** 生成新窗口打开的目标 `<a>` 元素，文本缺省为 URL 本身 */
@@ -1467,16 +1543,36 @@ export class Utils {
     return Math.floor((time + offset) / day) * day - offset + day * num;
   }
 
-  /** 格式化为 `YYYY-M-D` 日期字符串 */
-  static getFormattedDate(date: Date | number = new Date()) {
+  /**
+   * 格式化为 `YYYY-MM-DD` 日期字符串。
+   *
+   * @param date 要格式化的时间戳或日期对象
+   * @param showYear 是否展示年份
+   */
+  static getFormattedDate(date: Date | number = new Date(), showYear = true) {
     if (typeof date === "number") date = new Date(date);
-    return `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, "0")}-${date.getDate().toString().padStart(2, "0")}`;
+    const yearPrefix = showYear ? `${date.getFullYear()}-` : "";
+    return `${yearPrefix}${(date.getMonth() + 1).toString().padStart(2, "0")}-${date.getDate().toString().padStart(2, "0")}`;
   }
 
-  /** 格式化为 `YYYY年M月D日` 中文日期字符串 */
-  static getFormattedChineseDate(date: Date | number = new Date()) {
+  /**
+   * 格式化为 `YYYY年M月D日` 中文日期字符串。
+   *
+   * @param date 要格式化的时间戳或日期对象
+   * @param showYear 是否展示年份
+   * @param spacing 是否在中文与数字间加空格
+   */
+  static getFormattedChineseDate(
+    date: Date | number = new Date(),
+    showYear = true,
+    spacing = false,
+  ) {
     if (typeof date === "number") date = new Date(date);
-    return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+    const list: (string | number)[] = [
+      ...(showYear ? [date.getFullYear(), "年"] : []),
+      ...[date.getMonth() + 1, "月", date.getDate(), "日"],
+    ];
+    return list.join(spacing ? " " : "");
   }
 
   /** 格式化为 `HH:MM:SS` 24 小时制时间字符串 */
@@ -1599,12 +1695,47 @@ export class Utils {
     return new Date(year, month - 1, day, hour, minute, second).getTime();
   }
 
-  /** 站点显示的时间不带时区，固定按 UTC+8 解析，避免脚本在其它时区运行时倒计时整体偏移 */
+  /**
+   * 站点显示的时间不带时区，固定按 UTC+8 解析，避免脚本在其它时区运行时倒计时整体偏移。
+   *
+   * 缺省时、分、秒时按 0 处理，因此也可用于解析只有年月日的日期。
+   */
   static parseUTC8Time(text: string | null) {
     const match = text?.matchAll(/\d+/g);
     if (!match) return Date.parse(text ?? "");
-    const [year, month, day, hour, minute, second] = match;
+    const [year, month, day, hour = 0, minute = 0, second = 0] = match;
     return Date.UTC(+year, +month - 1, +day, +hour, +minute, +second) - 8 * 60 * 60 * 1000;
+  }
+
+  /**
+   * 计算距离下一次生日还有多少天（按 UTC+8 日历日）。
+   *
+   * 生日只记录年月日、固定按 UTC+8 解析，所以日界也按 UTC+8 计算，
+   * 避免脚本运行在其它时区时前后偏移一天。当天即为生日时返回 0，
+   * 2 月 29 日在平年会顺延为 3 月 1 日（由 `Date.UTC` 自动进位）。
+   *
+   * @param birthday 生日当日的 UTC+8 零点时间戳（`Profile.birthday`）。
+   * @param now 参照时间戳，默认当前时间。
+   */
+  static getDaysUntilBirthday(birthday: number, now = Date.now()) {
+    const utc8Offset = 8 * 60 * 60 * 1000;
+    const todayDate = new Date(now + utc8Offset);
+    const year = todayDate.getUTCFullYear();
+    const today = Date.UTC(year, todayDate.getUTCMonth(), todayDate.getUTCDate());
+    const birthdayDate = new Date(birthday + utc8Offset);
+    const month = birthdayDate.getUTCMonth();
+    const day = birthdayDate.getUTCDate();
+    // 今年的生日已过则取明年
+    let next = Date.UTC(year, month, day);
+    if (next < today) next = Date.UTC(year + 1, month, day);
+    return Math.round((next - today) / (24 * 60 * 60 * 1000));
+  }
+
+  /** 倒计时文案：「今天 / 明天 / N 天后」，与寿星日历原生一致 */
+  static getCountdownText(days: number) {
+    if (days <= 0) return "今天";
+    if (days === 1) return "明天";
+    return `${days.toLocaleString()} 天后`;
   }
 
   /** 清除正文中的百科格式化占位符（如 `[h1=]`） */
@@ -1916,6 +2047,110 @@ export class Utils {
       status: Utils.parseClassTag($doc, "status"),
       source: Utils.parseClassTag($doc, "source"),
     };
+  }
+
+  /**
+   * 从个人中心主页中解析用户档案。
+   *
+   * 个人中心是 SPA：昵称 / 注册名 / 头像 / 等级位于页面框架
+   * （`meta[name=keywords]` 与 `.center-header`），统计数据与模组区域则位于
+   * `frame/CenterHome/` 返回的主页片段。二者在同一文档中时（个人中心页本身）
+   * 只需传入 `$pageDoc`；从片段抓取时把页面框架文档作为 `$pageDoc`、片段作为 `$frameDoc`。
+   *
+   * @param $pageDoc 页面框架文档，提供 meta 与头部信息。
+   * @param $frameDoc 主页片段文档，提供统计数据与模组区域，省略时与 `$pageDoc` 相同。
+   * @param uid 档案所属用户的 UID，用于判定站点管理员权限。
+   */
+  static parseCenterProfileDocument(
+    $pageDoc: JQuery = $(document),
+    $frameDoc: JQuery = $pageDoc,
+    uid = 0,
+  ) {
+    const keywordText = $pageDoc.find("meta[name=keywords]").attr("content");
+    const metadata = keywordText?.replace(",我的世界,minecraft,我的世界mod", "").split(",") ?? [];
+    const $centerTotal = $frameDoc.filter(".center-total").add($frameDoc.find(".center-total"));
+    const stats = $centerTotal.find("ul").contents();
+    const profile: Profile = {
+      avatar: $pageDoc.find(".user-icon-img img").attr("src") ?? "",
+      nickname: metadata[0] ?? "",
+      username: metadata[1] ?? "",
+      regTime: Utils.parseUTC8Time(stats.eq(6).children().eq(1).text()),
+      lv: Number($pageDoc.find(".user-name .user-lv").text().slice(3)),
+      userGroup: stats.eq(0).children().eq(1).text(),
+      editByte: Number(
+        stats.eq(2).addClass("edit-byte").children().eq(1).text().slice(0, -3).replaceAll(",", ""),
+      ),
+      editNum: Number(
+        stats.eq(1).addClass("edit-num").children().eq(1).text().slice(0, -2).replaceAll(",", ""),
+      ),
+      editAvg: Number(
+        $(stats.get(3)?.textContent ?? "")
+          .children()
+          .eq(1)
+          .text()
+          .slice(0, -2)
+          .replaceAll(",", ""),
+      ),
+      permission: "none",
+    };
+
+    // 记录模组区域
+    $frameDoc
+      .filter(".admin-list")
+      .add($frameDoc.find(".admin-list"))
+      .each((_, _c) => {
+        const c = $(_c);
+        const s: { id: number; grantedAt: number }[] = [];
+        let l: "editors" | "managers" | "developers";
+        const t = c.find(".title").text();
+        if (t.startsWith("编辑员")) l = "editors";
+        else if (t.startsWith("管理员")) l = "managers";
+        else if (t.startsWith("开发者")) l = "developers";
+        else throw new Error("未能匹配模组区域标题...");
+        c.find("li a").each((_, d) => {
+          const a = $(d);
+          s.push({
+            id: Number(a.attr("href").split("/class/")[1].split(".html")[0]),
+            grantedAt: Utils.parseUTC8Time(a.next().attr("title")),
+          });
+        });
+        profile[l] = s;
+      });
+
+    // 计算权限等级
+    let permission: Permission;
+    if (Values.adminIDList.includes(uid)) permission = "admin";
+    else if (profile.managers?.length) permission = "manager";
+    else if (profile.developers?.length) permission = "developer";
+    else if (profile.editors?.length) permission = "editor";
+    else if (["禁止发言", "禁止编辑", "禁止访问"].includes(profile.userGroup))
+      permission = "banned";
+    else permission = "none";
+    profile.permission = permission;
+
+    return profile;
+  }
+
+  /**
+   * 从社群个人中心页（`bbs.mcmod.cn/center/<uid>/`）中解析用户档案。
+   *
+   * 目前仅解析 `.pf_l` 列表中的「生日」一栏：页面已正常解析但找不到该栏（未设置 / 未公开）
+   * 时返回 `null`，与「请求失败，未能获取」区分开，后者由调用方返回 `undefined`。
+   *
+   * @returns 生日当日零点的时间戳（毫秒，固定按 UTC+8 解析），未设置时为 `null`。
+   */
+  static parseBbsProfileDocument($doc: JQuery = $(document)): number | null {
+    const birthdayText = $doc
+      .find(".pf_l li")
+      .filter((_, li) => $(li).find("em").first().text().trim() === "生日")
+      .first()
+      .text()
+      .replace("生日", "")
+      .trim();
+    const match = birthdayText.match(/^(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日$/);
+    if (!match) return null;
+    const birthday = Utils.parseUTC8Time(birthdayText);
+    return Number.isNaN(birthday) ? null : birthday;
   }
 
   /** 将 `Item` 转换为物品编辑页提交所需的数据结构 */

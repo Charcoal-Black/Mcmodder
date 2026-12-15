@@ -20,6 +20,15 @@ import { Values } from "./Values";
  * `ConfigRepository`。
  */
 export class WebFetchUtils {
+  /** 本会话已获取的用户档案，避免同一 UID 重复请求 */
+  private readonly profileCache: Record<number, Profile> = {};
+  /** 进行中的档案请求，避免并发调用重复请求 */
+  private readonly profilePending = new Map<number, Promise<Profile | undefined>>();
+  /** 已成功检查过社群生日的 UID（未填写生日的用户也记录，避免反复请求） */
+  private readonly birthdayChecked = new Set<number>();
+  /** 进行中的生日请求，避免并发调用重复请求 */
+  private readonly birthdayPending = new Map<number, Promise<number | null | undefined>>();
+
   constructor(
     private readonly parent: Mcmodder,
     private readonly configs: ConfigRepository,
@@ -208,5 +217,182 @@ export class WebFetchUtils {
     }
     const doc = $(resp.responseXML);
     return Utils.parseItemEditorDocument(doc);
+  }
+
+  /**
+   * 获取用户档案：优先复用当前页面文档与会话缓存，仅在必要时发请求。
+   *
+   * - 当前页面是该用户的个人主页时，直接解析当前文档，跳过个人主页请求；
+   * - 当前页面是该用户的社群个人中心时，直接解析当前文档的生日，跳过社群请求；
+   * - 结果按 UID 缓存在当前会话内，并发调用共享同一次请求。
+   *
+   * @param uid 用户 UID。
+   * @param withBirthday 是否需要生日，默认不获取；缺失时会补一次社群请求。
+   */
+  async getProfile(uid: number, withBirthday = false): Promise<Profile | undefined> {
+    uid = Number(uid);
+    if (!Number.isInteger(uid) || uid <= 0) return;
+
+    // 生日与档案并发获取，避免在档案请求返回后再等一轮
+    const birthday = withBirthday ? this.resolveBirthday(uid) : undefined;
+    const [profile, birthdayValue] = await Promise.all([this.loadProfile(uid), birthday]);
+    if (!profile) return;
+
+    // `null` 表示查询成功但用户未设置 / 未公开生日，同样要写进档案
+    if (birthdayValue !== undefined) profile.birthday = birthdayValue;
+    return profile;
+  }
+
+  /** 读取档案：会话缓存 → 当前页面文档 → 网络请求 */
+  private loadProfile(uid: number): Promise<Profile | undefined> {
+    const cached = this.profileCache[uid];
+    if (cached) return Promise.resolve(cached);
+    const pending = this.profilePending.get(uid);
+    if (pending) return pending;
+
+    const request = this.readProfile(uid)
+      .then((profile) => {
+        // 失败不缓存，下次调用时还能重试
+        if (profile) this.profileCache[uid] = profile;
+        return profile;
+      })
+      .finally(() => this.profilePending.delete(uid));
+    this.profilePending.set(uid, request);
+    return request;
+  }
+
+  /** 当前页面已是该用户的个人主页时直接解析，否则发请求获取 */
+  private async readProfile(uid: number) {
+    // `.center-total` 未渲染时文档信息不全，视为不可用
+    if (this.isOnUserPage(Utils.getCenterURL(uid)) && $(".center-total").length > 0) {
+      const profile = Utils.parseCenterProfileDocument($(document), $(document), uid);
+      if (profile.nickname) return profile;
+    }
+    return this.fetchProfile(uid);
+  }
+
+  /**
+   * 解析生日：已知结果直接返回，否则从当前社群页读取或发一次社群请求。
+   *
+   * 未填写 / 未公开生日的用户返回 `null`（并与「请求失败」的 `undefined` 区分），
+   * 同时记为已检查，避免反复请求；并发调用共享同一次请求。
+   */
+  private resolveBirthday(uid: number): Promise<number | null | undefined> {
+    const known = this.profileCache[uid]?.birthday;
+    if (known !== undefined) return Promise.resolve(known);
+    if (this.birthdayChecked.has(uid)) return Promise.resolve(null);
+    const pending = this.birthdayPending.get(uid);
+    if (pending) return pending;
+
+    const request = this.readBirthday(uid).finally(() => this.birthdayPending.delete(uid));
+    this.birthdayPending.set(uid, request);
+    return request;
+  }
+
+  /** 当前页面已是该用户的社群个人中心时直接解析，否则发请求获取 */
+  private async readBirthday(uid: number): Promise<number | null | undefined> {
+    // `.pf_l` 未渲染时文档信息不全，视为不可用
+    if (this.isOnUserPage(Utils.getBbsCenterURL(uid)) && $(".pf_l").length > 0) {
+      this.birthdayChecked.add(uid);
+      return Utils.parseBbsProfileDocument($(document));
+    }
+    return this.fetchBirthday(uid);
+  }
+
+  /** 当前页面是否是 `url` 对应的用户页（忽略末尾斜杠） */
+  private isOnUserPage(url: string) {
+    const current = new URL(this.parent.href);
+    const target = new URL(url);
+    return (
+      current.hostname === target.hostname &&
+      current.pathname.replace(/\/+$/, "") === target.pathname.replace(/\/+$/, "")
+    );
+  }
+
+  /**
+   * 按 UID 抓取个人主页并解析为 `Profile`，失败或资料不存在返回 undefined。
+   *
+   * 个人中心是 SPA：`frame/CenterHome/` 片段只含统计数据与模组区域，
+   * 昵称 / 注册名 / 头像 / 等级来自 `center.mcmod.cn/<uid>/` 页面框架的 meta 与头部，
+   * 因此需要并发发出两条请求；`withBirthday` 为 true 时再并发请求社群主页获取生日。
+   *
+   * 这是纯请求入口，不读写会话缓存；需要缓存与「优先复用当前页面」时用 `getProfile`。
+   *
+   * @param uid 用户 UID。
+   * @param withBirthday 是否额外从社群个人中心页获取生日，默认不获取。
+   */
+  async fetchProfile(uid: number, withBirthday = false): Promise<Profile | undefined> {
+    uid = Number(uid);
+    const url = Utils.getCenterURL(uid);
+    const [pageResp, frameResp, birthday] = await Promise.all([
+      this.createRequest(
+        {
+          url,
+          method: "GET",
+          // 失效 / 不存在的用户会重定向到错误页，手动重定向以便识别
+          redirect: "manual",
+          anonymous: true,
+        },
+        "从个人主页获取用户资料摘要",
+      ),
+      this.createRequest(
+        {
+          method: "POST",
+          url: "https://center.mcmod.cn/frame/CenterHome/",
+          data: $.param({ uid }),
+          headers: {
+            // 站点要求表单编码的 uid，且 Referer 必须来自 center.mcmod.cn（缺失时返回空响应）
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+            Referer: url,
+          },
+        },
+        "从个人主页获取用户资料详情",
+      ),
+      withBirthday ? this.fetchBirthday(uid) : undefined,
+    ]);
+    if (pageResp.status > 300 || frameResp.status > 300 || !pageResp.responseXML) {
+      return;
+    }
+
+    let frame: { state?: number; html?: string } | undefined;
+    try {
+      frame = JSON.parse(frameResp.responseText);
+    } catch {
+      return;
+    }
+    if (frame?.state !== 0 || !frame.html) return;
+
+    const profile = Utils.parseCenterProfileDocument($(pageResp.responseXML), $(frame.html), uid);
+    // 失效用户的框架页会重定向到错误页，此时 meta 中取不到昵称
+    if (!profile.nickname) return;
+
+    // 生日可能为 `null`（查询成功但未设置），同样写进档案
+    if (birthday !== undefined) profile.birthday = birthday;
+    return profile;
+  }
+
+  /**
+   * 按 UID 抓取社群个人主页并解析生日。
+   *
+   * 返回 `null` 表示请求成功但用户未设置 / 未公开生日（结果可以持久化，后续不必再抓），
+   * `undefined` 表示请求失败（不可持久化，下次调用仍会重试）。
+   *
+   * 请求成功时会记录该 UID 已检查过生日，避免本会话内反复请求。
+   */
+  async fetchBirthday(uid: number): Promise<number | null | undefined> {
+    uid = Number(uid);
+    const resp = await this.createRequest(
+      {
+        url: Utils.getBbsCenterURL(uid),
+        method: "GET",
+        // 不存在的用户同样会重定向到错误页
+        redirect: "manual",
+        anonymous: true,
+      },
+      "从社群个人主页获取用户生日",
+    );
+    if (resp.status > 300 || !resp.responseXML) return;
+    this.birthdayChecked.add(uid);
+    return Utils.parseBbsProfileDocument($(resp.responseXML));
   }
 }

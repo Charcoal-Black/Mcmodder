@@ -19,8 +19,13 @@
           :class="[
             [userFavList.includes(uid) ? 'user-fav' : 'user-recent'],
             ...[deleted.has(uid) ? 'deleted' : undefined],
+            ...[birthdayDays.has(uid) ? 'user-birthday' : undefined],
           ]"
-          :title="`${profile.nickname} · ${Utils.getProfileAbstract(profile, true, true)}`"
+          :title="`${profile.nickname} · ${Utils.getProfileAbstract(profile, {
+            showLv: true,
+            plainText: true,
+            showBirthdayCountdown: BIRTHDAY_REMINDER_DAY,
+          })}`"
           target="_blank"
           :href="Utils.getCenterURL(uid)"
           @click="onUserClick($event, uid)"
@@ -37,6 +42,11 @@
             "
           >
             <img :alt="profile.nickname" :src="profile.avatar" />
+            <i
+              v-if="birthdayDays.has(uid)"
+              class="mcmodder-favuser-birthday fa fa-birthday-cake"
+              :class="birthdayDays.get(uid) === 0 ? 'mcmodder-favuser-birthday-active' : ''"
+            ></i>
           </div>
           <div class="nickname">{{ profile.nickname }}</div>
           <div class="nickname delete-text">移除</div>
@@ -54,6 +64,8 @@ import { Utils } from "../../Utils";
 interface Props {
   parent: Mcmodder;
 }
+
+const BIRTHDAY_REMINDER_DAY = 3;
 
 const { parent } = defineProps<Props>();
 const configs = computed(() => parent.configRepository);
@@ -74,8 +86,34 @@ const userList = computed(() =>
   Utils.getOrderedUserList(userFavList.value, recentlyVisited.value, myProfileList.value),
 );
 
-const profiles = computed(() => {
+const profileList = computed(() => {
   return userList.value.map((uid) => [uid, configs.value.getAllProfile(uid)] as [number, Profile]);
+});
+
+/** 近 {@link BIRTHDAY_REMINDER_DAY} 天内过生日的收藏用户 → 距离生日还有几天（按 UTC+8 日历日） */
+const birthdayDays = computed(() => {
+  const days = new Map<number, number>();
+  profileList.value.forEach(([uid, profile]) => {
+    // `null` 表示用户未设置 / 未公开生日，同样没有可用的日期
+    if (
+      !userFavList.value.includes(uid) ||
+      profile.birthday === undefined ||
+      profile.birthday === null
+    )
+      return;
+    const remain = Utils.getDaysUntilBirthday(profile.birthday);
+    if (remain <= BIRTHDAY_REMINDER_DAY) days.set(uid, remain);
+  });
+  return days;
+});
+
+/** 展示列表：临近生日的收藏用户按生日先后前置，其余保持原顺序 */
+const profiles = computed(() => {
+  const upcoming = profileList.value.filter(([uid]) => birthdayDays.value.has(uid));
+  // 收藏用户之间谁先过生日谁在前；同一天时 `sort` 稳定，保持原有顺序
+  upcoming.sort((a, b) => birthdayDays.value.get(a[0])! - birthdayDays.value.get(b[0])!);
+  const upcomingUids = new Set(upcoming.map(([uid]) => uid));
+  return [...upcoming, ...profileList.value.filter(([uid]) => !upcomingUids.has(uid))];
 });
 
 const deleteMode = ref(false);
