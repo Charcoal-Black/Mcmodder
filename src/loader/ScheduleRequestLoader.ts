@@ -8,6 +8,7 @@ import { AutoCheckUpdateScheduleRequest } from "../schedulerequest/types/AutoChe
 import { AutoCheckVerifyScheduleRequest } from "../schedulerequest/types/AutoCheckVerifyScheduleRequest";
 import { AutoHandlePreSubmitScheduleRequest } from "../schedulerequest/types/AutoHandlePreSubmitScheduleRequest";
 import { AutoSubscribeScheduleRequest } from "../schedulerequest/types/AutoSubscribeScheduleRequest";
+import { BirthdayBlessingScheduleRequest } from "../schedulerequest/types/BirthdayBlessingScheduleRequest";
 
 /**
  * 计划任务加载器：注册全部计划任务，并挂上每秒一次的轮询。
@@ -44,6 +45,12 @@ export class ScheduleRequestLoader {
       ScheduleRequestTriggerType.ALWAYS,
       true,
     ); // 建号周年纪念
+    list.addRequestType(
+      "birthdayBlessing",
+      new BirthdayBlessingScheduleRequest(list.parent),
+      ScheduleRequestTriggerType.ALWAYS,
+      true,
+    ); // 生日祝福
     list.addRequestType(
       "autoCheckVerify",
       new AutoCheckVerifyScheduleRequest(list.parent),

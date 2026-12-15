@@ -91,6 +91,18 @@
 .btn-light:not(:disabled):not(.disabled):focus {
   color: var(--mcmodder-color-accent-dark2);
 }
+.btn-success:not(:disabled):not(.disabled):active,
+.btn-success:not(:disabled):not(.disabled):focus {
+  color: var(--mcmodder-color-success-dark2);
+}
+.btn-warning:not(:disabled):not(.disabled):active,
+.btn-warning:not(:disabled):not(.disabled):focus {
+  color: var(--mcmodder-color-warning-dark2);
+}
+.btn-danger:not(:disabled):not(.disabled):active,
+.btn-danger:not(:disabled):not(.disabled):focus {
+  color: var(--mcmodder-color-danger-dark2);
+}
 .dropdown-menu > .active > a,
 .dropdown-menu > .active > a:hover,
 .dropdown-menu > .active > a:focus {
@@ -144,7 +156,8 @@ body > .content,
 .common-comment-block .comment-title,
 .mcmodder-title,
 .modal-title,
-.tools-title {
+.tools-title,
+.tools-birthday-upcoming > div:first-child {
   text-decoration: underline 4px var(--mcmodder-color-primary);
   text-underline-position: under;
   position: relative;
@@ -366,6 +379,8 @@ body .header-layer {
 .center-content.lv-info .lv-bar .progress-bar,
 #mcmodder-progress {
   background: linear-gradient(90deg, var(--mcmodder-color-primary), var(--mcmodder-color-accent));
+  width: 100%;
+  transition: clip-path 0.6s ease;
 }
 .common-center .right .class-info .class-info-left .author li {
   height: 60px;
@@ -594,6 +609,7 @@ body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
 .mcmodder-favuser .avatar {
   width: 50px;
   height: 50px;
+  border: none;
 }
 .mcmodder-favuser .avatar img {
   width: 100%;
@@ -661,33 +677,66 @@ body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
 .mcmodder-favuser:not(.delete-mode) a:hover .nickname {
   color: var(--mcmodder-color-accent-dark1);
 }
-.user-fav .avatar {
+.user-fav .avatar,
+.user-fav.avatar,
+.user-my .avatar,
+.user-my.avatar {
   position: relative;
+  overflow: initial;
 }
-.user-fav .avatar img {
+.user-fav .avatar img,
+.user-fav.avatar img,
+.user-my .avatar img,
+.user-my.avatar img {
   border: 2px solid var(--mcmodder-color-primary);
 }
-.mcmodder-favuser .user-fav .avatar:before {
+.tools-frame .user-fav .avatar,
+.tools-frame .user-fav.avatar,
+.tools-frame .user-my .avatar,
+.tools-frame .user-my.avatar {
+  border: none;
+}
+.tools-frame .avatar {
+  border-color: var(--mcmodder-color-background);
+  position: relative;
+}
+.mcmodder-favuser-avatar {
+  position: relative;
+}
+.mcmodder-favuser-avatar:before {
   position: absolute;
   right: 0;
   font-family: FontAwesome;
   z-index: 1;
+  font-size: 14px;
 }
-.mcmodder-favuser.pin .user-fav .avatar:before {
+.has-birthday .mcmodder-favuser-avatar:before {
+  z-index: 0;
+}
+.mcmodder-favuser-avatar.pin:before {
   top: -0.4em;
   content: "\f08d";
   color: var(--mcmodder-color-primary);
   transform: rotate(45deg);
 }
-.mcmodder-favuser.star .user-fav .avatar:before {
+.mcmodder-favuser-avatar.star:before {
   top: -0.2em;
   content: "\f005";
   color: gold;
 }
-.mcmodder-favuser.heart .user-fav .avatar:before {
+.mcmodder-favuser-avatar.heart:before {
   top: -0.2em;
   content: "\f004";
   color: #f55;
+}
+.mcmodder-favuser-birthday {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  color: var(--mcmodder-color-accent-dark2);
+}
+.mcmodder-favuser-birthday-active {
+  color: gold;
 }
 .syntaxhighlighter {
   background-color: var(--mcmodder-color-background-transparent);
@@ -779,6 +828,7 @@ body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
 .rank-head-frame,
 .rank-list-frame,
 .common-center .center > div:not(.right, .logreg-frame),
+.common-center .center > section:not(.right, .logreg-frame),
 .author-row > div:not(.dropdown),
 .donate-frame > *:not(hr),
 .center > fieldset,
@@ -860,6 +910,12 @@ body > .container > *,
 .btn {
   border-radius: var(--mcmodder-width-radius);
   padding: 0.1em var(--mcmodder-width-padding-2);
+  box-shadow: var(--mcmodder-color-box-shadow) 0px 2px 4px 0px;
+}
+.day,
+.person,
+.up-card {
+  border-radius: var(--mcmodder-width-radius);
   box-shadow: var(--mcmodder-color-box-shadow) 0px 2px 4px 0px;
 }
 #edui1 {
@@ -1043,6 +1099,29 @@ body .edui-default .edui-editor-toolbarboxinner {
 }
 .center-main.favorite .favorite-fold-list a.active span {
   color: inherit;
+}
+.center-sub-menu ul {
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 740px) {
+  .center-sub-menu {
+    position: static;
+    width: 100%;
+    margin-bottom: var(--mcmodder-width-padding-2);
+  }
+  .center-sub-menu ul {
+    flex-direction: row;
+    gap: var(--mcmodder-width-padding-3);
+    width: 100%;
+    overflow-x: auto;
+  }
+  .center-sub-menu li {
+    text-wrap: nowrap;
+  }
+  .center-main.menuarea {
+    margin-left: inherit;
+  }
 }
 .modlist-filter-block ul:not(.common-class-category) li.main span,
 .center-item-popover-b {

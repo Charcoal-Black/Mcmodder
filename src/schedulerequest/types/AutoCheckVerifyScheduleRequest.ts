@@ -31,7 +31,7 @@ export class AutoCheckVerifyScheduleRequest extends ScheduleRequestType {
     const managers = this.configs.getProfile("managers") ?? [];
     if (managers.length === 0) {
       Utils.commonMsg(
-        "脚本尚未记录您的管理模组区域，可能是由于您已经是全域审核员，或是从未访问过自己的个人主页，请访问一次后重试~",
+        "脚本尚未记录您的管理模组区域，可能是由于您已经是全域审核员，或是脚本在试图通过个人主页获取您的信息时遇到了错误...",
         false,
       );
       return;

@@ -1,5 +1,4 @@
-import { GM_cookie } from "$";
-import { AdvancementID } from "../../advancement/AdvancementUtils";
+import { watch } from "vue";
 import { Utils } from "../../Utils";
 import { Values } from "../../Values";
 import { CommentInit } from "../CommentInit";
@@ -52,7 +51,7 @@ export class CenterHomeInit extends CenterBaseInit {
     };
   }
 
-  private addUserBlacklist(uid: number) {
+  private toggleUserBlacklist(uid: number) {
     const userBlacklist = this.configs.getSettingsAsNumberList("userBlacklist") ?? [];
     if (userBlacklist.includes(uid)) {
       this.configs.setSettings("userBlacklist", userBlacklist.filter((e) => e != uid).join(","));
@@ -64,7 +63,7 @@ export class CenterHomeInit extends CenterBaseInit {
     }
   }
 
-  private addUserFavlist(uid: number) {
+  private toggleUserFavlist(uid: number) {
     if (!this.center.pageProfile) {
       throw new Error("当前页面的用户档案数据尚未初始化...");
     }
@@ -80,91 +79,32 @@ export class CenterHomeInit extends CenterBaseInit {
       this.configs.setSettings("userFavList", userFavList.join(","));
       this.configs.setAllProfile(this.center.pageProfile, this.center.getPageUID());
       Utils.commonMsg(`已将 UID:${uid} 加入我的收藏列表~`);
+      // 顺带记录对方的生日，失败不影响收藏本身
+      void this.recordProfileBirthday(uid);
     }
   }
 
-  private initPageProfileData() {
-    const metadata = $("meta[name=keywords]")
-      .attr("content")
-      .replace(",我的世界,minecraft,我的世界mod", "")
-      .split(",");
-    const stats = $(".center-total ul").contents();
-    const profile: Profile = {
-      avatar: $(".user-icon-img img").attr("src"),
-      nickname: metadata[0],
-      username: metadata[1],
-      regTime: Utils.parseUTC8Time(stats.eq(6).children().eq(1).text()),
-      lv: Number($(".user-name .user-lv").text().slice(3)),
-      userGroup: stats.eq(0).children().eq(1).text(),
-      editByte: Number(
-        stats.eq(2).addClass("edit-byte").children().eq(1).text().slice(0, -3).replaceAll(",", ""),
-      ),
-      editNum: Number(
-        stats.eq(1).addClass("edit-num").children().eq(1).text().slice(0, -2).replaceAll(",", ""),
-      ),
-      editAvg: Number(
-        $(stats.get(3).textContent).children().eq(1).text().slice(0, -2).replaceAll(",", ""),
-      ),
-      permission: "none",
-    };
-
-    // 记录模组区域
-    $(".admin-list").each((_, _c) => {
-      const c = $(_c);
-      const s: { id: number; grantedAt: number }[] = [];
-      let l: "editors" | "managers" | "developers";
-      const t = c.find(".title").text();
-      if (t.startsWith("编辑员")) l = "editors";
-      else if (t.startsWith("管理员")) l = "managers";
-      else if (t.startsWith("开发者")) l = "developers";
-      else throw new Error("未能匹配模组区域标题...");
-      c.find("li a").each((_, d) => {
-        const a = $(d);
-        s.push({
-          id: Number(a.attr("href").split("/class/")[1].split(".html")[0]),
-          grantedAt: Utils.parseUTC8Time(a.next().attr("title")),
-        });
-      });
-      profile[l] = s;
-    });
-
-    // 计算权限等级
-    let permission: Permission;
-    if (Values.adminIDList.includes(this.parent.currentUID)) permission = "admin";
-    else if (profile.managers?.length) permission = "manager";
-    else if (profile.developers?.length) permission = "developer";
-    else if (profile.editors?.length) permission = "editor";
-    else if (["禁止发言", "禁止编辑", "禁止访问"].includes(profile.userGroup))
-      permission = "banned";
-    else permission = "none";
-    profile.permission = permission;
-
-    this.center.pageProfile = profile;
+  /** 收藏用户时顺带获取并记录对方的生日（未设置 / 未公开时记 `null`，避免反复抓取） */
+  private async recordProfileBirthday(uid: number) {
+    try {
+      // 当前页面正是对方主页时档案直接取自文档，只会多出一次社群页请求
+      const profile = await this.web.getProfile(uid, true);
+      // `undefined` 表示这次没取到（请求失败），保持原状下次再试
+      if (profile?.birthday === undefined) return;
+      // 请求期间用户可能已被移出收藏并删除了资料记录，此时不再重建
+      if (!this.configs.doesProfileDataExist(uid)) return;
+      this.configs.setProfile("birthday", profile.birthday, uid);
+    } catch (error) {
+      console.error("记录用户生日失败...", error);
+    }
   }
 
-  private getMyProfileData() {
-    const profile = this.center.pageProfile;
-    if (!profile) {
-      throw new Error("当前页面的用户档案数据尚未初始化...");
-    }
-    return new Promise<Profile>((resolve, reject) => {
-      GM_cookie.list({ name: "_uuid" }, (cookie, err) => {
-        if (err) {
-          reject(err);
-          return;
-        }
-        profile.uuid = cookie[0].value;
-        profile.expirationDate = cookie[0].expirationDate ? cookie[0].expirationDate * 1e3 : -1;
-        if (
-          this.configs.getSettings("customAdvancements") &&
-          profile.editByte >= 1e3 &&
-          profile.editAvg >= 120
-        ) {
-          this.parent.advutils.addProgress(AdvancementID.MASTER_EDITOR);
-        }
-        resolve(profile);
-      });
-    });
+  private async initPageProfileData() {
+    const uid = this.center.getPageUID();
+    // 个人主页直接解析当前文档，不额外请求；结果同时进入会话缓存，供其他调用方复用
+    this.center.pageProfile =
+      (await this.web.getProfile(uid)) ??
+      Utils.parseCenterProfileDocument($(document), $(document), uid);
   }
 
   private calculateAge() {
@@ -175,9 +115,9 @@ export class CenterHomeInit extends CenterBaseInit {
     return Math.floor((Date.now() - profile.regTime) / (24 * 60 * 60 * 1000));
   }
 
-  run() {
+  async run() {
     // 个人数据拓展
-    this.initPageProfileData();
+    await this.initPageProfileData();
     const age = this.calculateAge();
     const centerTotal = $(".center-total > ul");
     const averageByte = centerTotal
@@ -233,20 +173,8 @@ export class CenterHomeInit extends CenterBaseInit {
       });
 
     if (this.center.isMyPage()) {
-      const myProfiles = this.configs.getSettingsAsNumberList("myProfiles") ?? [];
-      const pageUID = this.center.getPageUID();
-      if (!myProfiles.includes(pageUID)) {
-        myProfiles.push(pageUID);
-        this.configs.setSettings("myProfiles", myProfiles.join(","));
-      }
-      this.getMyProfileData()
-        .then((profile) => {
-          this.configs.setAllProfile(profile);
-        })
-        .catch((err) => {
-          console.error(err);
-          Utils.commonMsg("获取用户登录信息失败...");
-        });
+      // 自己的账号：登记 myProfiles 并刷新档案（含登录信息与生日）
+      this.parent.recordCurrentProfile();
     } else if (this.configs.doesProfileDataExist(this.center.getPageUID())) {
       const newProfile = this.center.pageProfile;
       if (newProfile) {
@@ -349,11 +277,11 @@ export class CenterHomeInit extends CenterBaseInit {
     // 用户收藏&屏蔽
     if (!this.center.isMyPage()) {
       $("div.bbs-link").append(`
-        <p align="right"><a id="mcmodder-user-favlist" class="mcmodder-slim-light">收藏该用户</a></p>
-        <p align="right"><a id="mcmodder-user-blacklist" class="mcmodder-slim-danger">屏蔽该用户</a></p>
+        <p align="right"><a id="mcmodder-user-favlist" class="mcmodder-slim-light" /></p>
+        <p align="right"><a id="mcmodder-user-blacklist" class="mcmodder-slim-danger" /></p>
       `);
-      $("#mcmodder-user-favlist").click(() => this.addUserFavlist(this.center.getPageUID()));
-      $("#mcmodder-user-blacklist").click(() => this.addUserBlacklist(this.center.getPageUID()));
+      $("#mcmodder-user-favlist").click(() => this.toggleUserFavlist(this.center.getPageUID()));
+      $("#mcmodder-user-blacklist").click(() => this.toggleUserBlacklist(this.center.getPageUID()));
 
       if (this.configs.getSettings("rememberVisited") && age >= 7) {
         let recentlyVisited =
@@ -366,6 +294,27 @@ export class CenterHomeInit extends CenterBaseInit {
         this.configs.setAllProfile(this.center.pageProfile!, this.center.getPageUID());
       }
     }
+
+    // 响应式更新按钮文案
+    (
+      [
+        ["userFavList", "favlist", "收藏"],
+        ["userBlacklist", "blacklist", "屏蔽"],
+      ] as const
+    ).forEach((params) => {
+      watch(
+        () => this.configs.getSettingsRefAsNumberList(params[0]).value,
+        (userList) => {
+          const btn = $(`#mcmodder-user-${params[1]}`);
+          if (userList.includes(this.center.getPageUID())) {
+            btn.text(`取消${params[2]}该用户`);
+          } else {
+            btn.text(`${params[2]}该用户`);
+          }
+        },
+        { immediate: true },
+      );
+    });
   }
 
   private editChartInit() {

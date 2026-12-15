@@ -10,7 +10,6 @@ import {
   buildFakeTimestamp,
   collectCommentSnippets,
   pickFakeAttitudeType,
-  pickFakeAvatar,
 } from "../attitude/fakeMessage";
 import { Values } from "../Values";
 import { Init } from "./Init";
@@ -328,7 +327,7 @@ export class MessageInit extends Init {
         .removeAttr("data-mcmodder-attitude-type");
 
       const nickname = buildDefaultNickname();
-      $item.find(".avatar img").attr({ src: pickFakeAvatar(), alt: nickname });
+      $item.find(".avatar img").attr({ src: Utils.getIdenticonURL(nickname), alt: nickname });
       $item.find(".avatar a").attr("href", "javascript:void(0);");
       $item.find(".username b a").attr("href", "javascript:void(0);").text(nickname);
 

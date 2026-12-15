@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
 import monkey from "vite-plugin-monkey";
 
@@ -36,7 +36,7 @@ const devPrivateNetworkAccess: Plugin = {
 const userscriptMeta = {
   name: "Mcmodder-MC百科辅助工具",
   author: "Charcoal-Black",
-  version: "2.4.4",
+  version: "2.4.5",
   description: "Mcmodder",
   license: "AGPL-3.0",
   icon: "https://www.mcmod.cn/static/public/images/favicon.ico",
@@ -49,7 +49,6 @@ const userscriptMeta = {
     "https://www.mcmod.cn/v2/*",
     "https://play.mcmod.cn/add/*",
     "https://www.mcmod.cn/tools/cbcreator/*",
-    "https://www.mcmod.cn/tools/tctool/*",
     "https://www.mcmod.cn/tools/achievements/*",
     "https://www.mcmod.cn/tools/almanacs/*",
     "https://www.mcmod.cn/tools/secretcode/*",
@@ -171,30 +170,79 @@ const vueVirtualScrollerDocumentBodyGuard: Plugin = {
   },
 };
 
+/**
+ * 隧道模式：`MCMODDER_TUNNEL=1 npm run dev`（或写进 `.env.local`，该文件已被 `*.local` 忽略）。
+ *
+ * 用途：在手机等另一台设备上调试。宿主页是 `https://*.mcmod.cn`，而 vite-plugin-monkey 的 dev
+ * 客户端是通过 `<script type="module">` 把 `entry.js` 从 dev server 的源加载进页面的，浏览器只把
+ * `localhost` / `127.0.0.1` 视为可信源 —— `http://192.168.x.x:5173` 会被当成混合内容直接拦掉，
+ * 所以「`vite --host` + 局域网 IP」在真实站点上跑不起来，必须让 dev server 有一个 https 源：
+ *
+ * ```bash
+ * MCMODDER_TUNNEL=1 npm run dev                                  # 终端 1
+ * npx cloudflared tunnel --url http://localhost:5173             # 终端 2，输出临时 https 域名
+ * ```
+ *
+ * 然后在手机浏览器打开隧道域名根路径（安装页会自己带上 `?origin=<隧道源>`），点安装即可。
+ * 开启后额外做三件事：
+ *
+ * - `allowedHosts`：vite 默认只认 localhost，Host 头是 `*.trycloudflare.com` 时否则直接 403；
+ * - `strictPort`：端口被占用时不换端口，否则隧道会指向空端口；
+ * - 收窄 `fs.deny`：隧道是公网可达的，而 vite 默认把项目根整个开放（`/@fs/` 可读任意文件），
+ *   这里挡掉 `supabase/`、`playwright/.auth/`（登录 cookie 快照）、`.agents/` 等本地目录。
+ *   默认值（`.env`、`*.crt`/`*.pem`、`.git`）必须原样带上，否则会被整体覆盖掉。
+ *   注意这些 glob 是按**绝对路径**匹配的（vite 只给不含 `/` 的模式自动补前缀），所以：
+ *   - 相对形式（`xxx/**`）永远不会命中；
+ *   - 通配形式（任意层级的 `xxx`）会把 `src/supabase/` 这类同名源码目录一起挡掉，导致 dev 直接坏掉。
+ *   因此这里用项目根的绝对路径锚定，只挡仓库根下的那几个目录（dev 从仓库根启动，`process.cwd()` 即根）。
+ */
 // https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [
-    devPrivateNetworkAccess,
-    devMonkeyClientCacheBust,
-    vueVirtualScrollerDocumentBodyGuard,
-    vue(),
-    monkey({
-      entry: "src/main.ts",
-      userscript: userscriptMeta,
-      build: {
-        cssSideEffects: (css) => {
-          const style = document.createElement("style");
-          style.setAttribute("data-mcmodder-vue-css", "");
-          style.textContent = css;
-          (document.head || document.documentElement).appendChild(style);
+export default defineConfig(({ mode }) => {
+  const root = process.cwd();
+  const tunnel = Boolean(loadEnv(mode, root, "").MCMODDER_TUNNEL);
+  return {
+    plugins: [
+      devPrivateNetworkAccess,
+      devMonkeyClientCacheBust,
+      vueVirtualScrollerDocumentBodyGuard,
+      vue(),
+      monkey({
+        entry: "src/main.ts",
+        userscript: userscriptMeta,
+        build: {
+          cssSideEffects: (css) => {
+            const style = document.createElement("style");
+            style.setAttribute("data-mcmodder-vue-css", "");
+            style.textContent = css;
+            (document.head || document.documentElement).appendChild(style);
+          },
+          externalGlobals: {
+            turndown: "TurndownService",
+            "@supabase/supabase-js": "supabase",
+            three: "THREE",
+            "opentype.js": "opentype",
+          },
         },
-        externalGlobals: {
-          turndown: "TurndownService",
-          "@supabase/supabase-js": "supabase",
-          three: "THREE",
-          "opentype.js": "opentype",
-        },
-      },
-    }),
-  ],
+      }),
+    ],
+    server: tunnel
+      ? {
+          allowedHosts: [".trycloudflare.com"],
+          strictPort: true,
+          fs: {
+            deny: [
+              ".env",
+              ".env.*",
+              "*.{crt,pem}",
+              "**/.git/**",
+              `${root}/supabase/**`,
+              `${root}/playwright/**`,
+              `${root}/.agents/**`,
+              `${root}/smoke/**`,
+              `${root}/pr-body.md`,
+            ],
+          },
+        }
+      : {},
+  };
 });

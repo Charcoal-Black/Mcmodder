@@ -76,6 +76,17 @@ html.mcmodder-attitude-twemoji emoji-picker {
   margin: auto;
 }
 
+.comment-attitude-result,
+.mcmodder-attitude-item,
+.mcmodder-attitude-value,
+.mcmodder-attitude-sticker img {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .mcmodder-attitude-sticker img,
 img.mcmodder-attitude-sticker-image {
   max-height: 100%;

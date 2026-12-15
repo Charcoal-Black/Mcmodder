@@ -648,6 +648,8 @@ export class AttitudeSystem {
     $(root)
       .find("[data-mcmodder-sticker-id]")
       .each((_, icon) => {
+        // 禁用 iOS Safari 的长按弹出图片预览
+        icon.addEventListener("touchstart", (ev) => ev.preventDefault(), { passive: true });
         const $icon = $(icon);
         const $count = $icon.next();
         const stickerId = Number($icon.attr("data-mcmodder-sticker-id"));

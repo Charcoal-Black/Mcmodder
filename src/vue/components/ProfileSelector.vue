@@ -1,6 +1,5 @@
 <template>
   <div>
-    <p>登录过的用户至少需要在本机访问自己的个人主页一次才会在这里显示~</p>
     <div id="mcmodder-profile-frame">
       <ul>
         <li>

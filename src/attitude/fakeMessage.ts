@@ -3,7 +3,7 @@
  *
  * 隐藏黑名单/表态类型后，消息列表会肉眼可见地变短。为了让数量看起来没少，
  * 这里生成与站点原生表态通知同构的假条目：系统默认昵称（`QQ酱` + 数字）、
- * 内置多配色的默认头像、从真实消息里借来的短评摘要。
+ * 站点内置的默认头像（`Utils.getIdenticonURL` 按昵称散列而来）、从真实消息里借来的短评摘要。
  *
  * 全部在本地生成，不写云端、不发请求。
  */
@@ -13,17 +13,6 @@ const NICKNAME_PREFIX = "QQ酱";
 
 import { Utils } from "../Utils";
 import { Values } from "../Values";
-
-/**
- * 随机取一张默认头像。
- */
-export function pickFakeAvatar(): string {
-  const dict = "abcdefghijklmnopqrstuvwxyz0123456789";
-  const id = Array.from({ length: 2 }, () =>
-    dict.charAt(Math.floor(Math.random() * dict.length)),
-  ).join("");
-  return `https://www.mcmod.cn/static/public/images/identicons/${id}.jpg`;
-}
 
 /**
  * 生成一只随机的 QQ 酱昵称。

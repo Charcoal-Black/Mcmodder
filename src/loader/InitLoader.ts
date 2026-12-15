@@ -1,4 +1,5 @@
 import { AdminInit } from "../init/AdminInit";
+import { BirthdayInit } from "../init/BirthdayInit";
 import { CenterInit } from "../init/CenterInit";
 import { ClassAddInit } from "../init/ClassAddInit";
 import { ClassEditorInit } from "../init/ClassEditorInit";
@@ -57,6 +58,7 @@ export class InitLoader {
       new RankInit(parent),
       new SandboxInit(parent),
       new ModlistInit(parent),
+      new BirthdayInit(parent),
       new CenterInit(parent),
       new AdminInit(parent),
       new StructureEditorInit(parent),

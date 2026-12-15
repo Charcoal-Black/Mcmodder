@@ -920,6 +920,19 @@ interface Profile {
    * 最近一次周年庆祝时，账号自注册至今所过去的年份数
    */
   annualCelebration?: number;
+
+  /**
+   * 用户在社群中填写的生日，为生日当日零点的时间戳（毫秒，固定按 UTC+8 解析）。
+   *
+   * - `undefined`：本地还没有获取过（下次遇到该用户时需要补抓）；
+   * - `null`：已经获取过，但用户未设置或未公开生日（不要重复抓取）。
+   */
+  birthday?: number | null;
+
+  /**
+   * 最近一次送上生日祝福的是哪一天，为生日当日 UTC+8 零点的时间戳，用于每年只提示一次
+   */
+  birthdayBlessed?: number;
 }
 
 interface Advancement {
@@ -2203,6 +2216,7 @@ type EditorAlertForm = () => JQuery;
 /** 已预定义的跨标签页弹窗类型：`键 → 弹窗类`，新增弹窗时在此登记（参见 `src/modal/ModalType.ts`） */
 interface ModalTypeTypes {
   newVerification: import("../modal/types/NewVerificationModal").NewVerificationModal;
+  birthdayBlessing: import("../modal/types/BirthdayBlessingModal").BirthdayBlessingModal;
 }
 
 /**
@@ -2259,6 +2273,7 @@ interface ScheduleRequestTypes {
   autoCheckVerify: import("../schedulerequest/types/AutoCheckVerifyScheduleRequest").AutoCheckVerifyScheduleRequest;
   autoHandlePreSubmit: import("../schedulerequest/types/AutoHandlePreSubmitScheduleRequest").AutoHandlePreSubmitScheduleRequest;
   autoSubscribe: import("../schedulerequest/types/AutoSubscribeScheduleRequest").AutoSubscribeScheduleRequest;
+  birthdayBlessing: import("../schedulerequest/types/BirthdayBlessingScheduleRequest").BirthdayBlessingScheduleRequest;
 }
 
 interface ScheduleRequest {
