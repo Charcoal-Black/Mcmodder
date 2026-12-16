@@ -54,7 +54,7 @@ const selected = shallowRef<TimeNode>();
  * <div class="assistant-sug" style="margin-bottom:20px;">
  *   <ul>
  *     <li>
- *       <p>[<b class="text text-warning">需要检查</b>] 助理昵称 的意见：xxx</p>
+ *       <p>[<b class="text text-warning">轻微问题</b>] 助理昵称 的意见：xxx</p>
  *       <p title="YYYY-MM-DD hh:mm:ss" class="text-muted">YYYY-MM-DD hh:mm:ss (x天前)</p>
  *     </li>
  *     <li> ... </li>

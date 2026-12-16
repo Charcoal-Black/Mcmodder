@@ -916,8 +916,8 @@ export const settings = [
           },
           {
             id: "keybindVerifyCheck",
-            title: "需要检查",
-            description: "在此可修改助理需要检查的快捷键（仅审核助理可用）。",
+            title: "轻微问题",
+            description: "在此可修改助理轻微问题的快捷键（仅审核助理可用）。",
             type: "keybind",
             value: Utils.getXplatCtrlCombinationKey({
               shiftKey: true,

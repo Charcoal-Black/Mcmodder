@@ -108,7 +108,7 @@
       :data-data="`{&quot;type&quot;:&quot;check&quot;,&quot;typeID&quot;:&quot;${editTypeID}&quot;,&quot;verifyID&quot;:&quot;${edition.id}&quot;}`"
       data-loading-text="执行中.."
     >
-      需要检查
+      轻微问题
     </button>
     <button
       v-if="isAssistant"

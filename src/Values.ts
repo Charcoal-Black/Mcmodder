@@ -649,7 +649,7 @@ export class Values {
 
   static readonly suggestionTypes = [
     { index: 0, id: "pass", name: "建议通过", abbr: "通过", className: "text-success" },
-    { index: 1, id: "check", name: "需要检查", abbr: "检查", className: "text-warning" },
+    { index: 1, id: "check", name: "轻微问题", abbr: "检查", className: "text-warning" },
     { index: 2, id: "refund", name: "建议退回", abbr: "退回", className: "text-danger" },
     { index: 3, id: "waiting", name: "正在确认", abbr: "等待", className: "" },
   ] as const satisfies {
