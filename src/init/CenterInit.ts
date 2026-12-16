@@ -66,6 +66,7 @@ export class CenterInit extends Init {
 
   run() {
     this.pageUID = Number(this.parent.href.split("center.mcmod.cn/")[1].split("/")[0]);
+    this.pageProfile = this.configs.getAllProfile(this.pageUID);
 
     this.watchPage({
       selector: "#center-page-home",
