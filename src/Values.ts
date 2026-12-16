@@ -2,6 +2,7 @@ import { GM_getValue, GM_info, GM_openInTab } from "$";
 import defaultEditReasons from "./assets/json/input/EditReason.json";
 import defaultVerifyReasons from "./assets/json/input/VerifyReason.json";
 import { arrayToMap, omitKey, reverseMap } from "./CollectionUtils";
+import { Utils } from "./Utils";
 
 export class Values {
   static readonly menuCommands = {
@@ -15,6 +16,120 @@ export class Values {
     },
     jsonHelper: function () {
       GM_openInTab(`${Values.hostname}/mcmodder/jsonhelper/`, { active: true });
+    },
+    /**
+     * 强制刷新百科图床的图片缓存。
+     *
+     * `i.mcmod.cn` 的图片是静态路径 + `Cache-Control: max-age=31536000`（一年），
+     * 换图后 URL 不变，浏览器与 CDN 会继续使用旧缓存。此命令做两件事：
+     *
+     * 1. **当前页可见图**：给 URL 追加时间戳参数，强制立刻重新拉取（`src` 与
+     *    内联样式的 `background-image` 都处理）；
+     * 2. **列表页预取**：从页面上的 `/item/<id>.html` 链接收集物品 ID，对每个 ID
+     *    的 32×32 与 128×128 图标用 `fetch(..., { cache: "reload" })` 重新请求 ——
+     *    这会把新图写回**原 URL** 的缓存，因此之后打开物品详情页时 128×128 也是新图。
+     *
+     * 只处理 `i.mcmod.cn/` 下的图片，其余（站点静态资源、第三方 CDN）不动。
+     */
+    refreshImages: async function () {
+      const stamp = Date.now();
+      /** 只处理百科图床的图片 */
+      const isMcmodImage = (value: string) => value.includes("i.mcmod.cn/");
+      /**
+       * 追加时间戳绕过缓存。
+       *
+       * **必须保留原有 query**：物品图标的 `?v=<编辑次数>` 不是可丢弃的参数，
+       * 无 query 的路径往往是另一份占位图（体积和内容都不同）。
+       */
+      const bust = (value: string) => `${value}${value.includes("?") ? "&" : "?"}_=${stamp}`;
+
+      let visible = 0;
+
+      $("img").each((_, node) => {
+        const $img = $(node);
+        // lazyload 的图真实地址在 data-src / data-original，直接写回 src 跳过懒加载
+        for (const attr of ["data-src", "data-original", "src"] as const) {
+          const value = $img.attr(attr);
+          if (!value || !isMcmodImage(value)) continue;
+          $img.attr("src", bust(value));
+          visible += 1;
+          return;
+        }
+      });
+
+      // 内联样式里的背景图：按 url(...) 逐个替换
+      $("[style*='i.mcmod.cn']").each((_, node) => {
+        const element = node as HTMLElement;
+        const current = element.style.backgroundImage;
+        if (!current || !current.includes("i.mcmod.cn/")) return;
+        const replaced = current.replace(/url\((['"]?)([^)'"]+)\1\)/g, (match, quote, url) =>
+          isMcmodImage(url) ? `url(${quote}${bust(url)}${quote})` : match,
+        );
+        if (replaced !== current) {
+          element.style.backgroundImage = replaced;
+          visible += 1;
+        }
+      });
+
+      // 收集本页的物品图标：记下每个物品 ID 对应的 query（通常是 `?v=<编辑次数>`）。
+      // 详情页的 128×128 与列表页的 32×32 共用同一个 query，带上它才能命中详情页的 URL。
+      const iconQueries = new Map<number, string>();
+      $("img").each((_, node) => {
+        const $img = $(node);
+        for (const attr of ["data-src", "data-original", "src"] as const) {
+          const value = $img.attr(attr);
+          if (!value || !value.includes("/item/icon/")) continue;
+          const match = value.match(/\/item\/icon\/\d+x\d+\/\d+\/(\d+)\.png(\?[^"' ]*)?/);
+          if (match) iconQueries.set(Number(match[1]), match[2] ?? "");
+          return;
+        }
+      });
+      // 兜底：页面上有物品链接但图标还没加载时，至少把 ID 收进来（无 query）
+      $("a[href*='/item/']").each((_, node) => {
+        const match = $(node)
+          .attr("href")
+          ?.match(/\/item\/(\d+)\.html/);
+        if (match) {
+          const id = Number(match[1]);
+          if (!iconQueries.has(id)) iconQueries.set(id, "");
+        }
+      });
+
+      if (visible === 0 && iconQueries.size === 0) {
+        Utils.commonMsg("当前页面没有需要刷新的百科图片", false);
+        return;
+      }
+
+      Utils.commonMsg(`已刷新 ${visible} 处可见图片，正在预取 ${iconQueries.size} 个物品的图标…`);
+
+      // 预热两种尺寸：32×32 用于列表，128×128 用于详情页；各自带上记录的 query
+      const sizes = [32, 128];
+      let prefetched = 0;
+      let failed = 0;
+      const queue = [...iconQueries].flatMap(([id, query]) =>
+        sizes.map(
+          (size) =>
+            `https://i.mcmod.cn/item/icon/${size}x${size}/${Math.floor(id / 1e4)}/${id}.png${query}`,
+        ),
+      );
+      // 分批并发，避免瞬间几十个请求被图床限流
+      const batchSize = 6;
+      for (let i = 0; i < queue.length; i += batchSize) {
+        await Promise.all(
+          queue.slice(i, i + batchSize).map(async (url) => {
+            try {
+              // no-cors：不读响应内容，只为让新图写回该 URL 的 HTTP 缓存
+              await fetch(url, { cache: "reload", mode: "no-cors" });
+              prefetched += 1;
+            } catch (_error) {
+              failed += 1;
+            }
+          }),
+        );
+      }
+
+      const suffix = failed > 0 ? `，${failed} 个失败` : "";
+      Utils.commonMsg(`完成：刷新 ${visible} 处，预取 ${prefetched} 个图标${suffix}`);
     },
     exportLogs: function () {
       $("html")

@@ -1,6 +1,77 @@
 // 必须放在所有其它 import 之前：ESM 的依赖会先于本模块体求值，
 // 这里要赶在 Values 的静态初始化（会读 GM_info）之前完成 dev 期自检。
 import "./devCheck";
+
+/**
+ * 消息中心：在站点渲染列表之前先把它藏起来。
+ *
+ * # 为什么必须在 main.ts 里做
+ * `MessageInit.run()` 要等宿主 jQuery 就绪后才执行，而站点的消息列表由内联脚本更早
+ * 渲染出来 —— 那段空档里原始昵称/表态会被绘制出来，之后无论替换做得多快都会闪一下。
+ *
+ * 这里在 `document-start` 阶段直接读 GM 配置并注入一条隐藏规则，不依赖 jQuery；
+ * 列表一旦出现就是隐藏状态，等 `MessageInit` 替换完成后再移除（见 `removeEarlyHide`）。
+ * 另设 3 秒兜底，避免脚本后续异常导致列表一直空白。
+ */
+const EARLY_HIDE_STYLE_ID = "mcmodder-early-hide";
+
+function injectEarlyHideForMessagePage() {
+  // 只在消息中心注入，其他页面零开销
+  if (!/^\/message\/?(?:[?#]|$)/.test(window.location.pathname)) return;
+
+  // 第一步：**同步、无条件**注入隐藏样式。
+  // 3 MB 的脚本解析执行要 200 ms 左右，等读完 GM 配置再注入就晚了 ——
+  // 站点早在这段时间里把列表画出来了。所以先藏，再判断该不该藏。
+  let style: HTMLStyleElement | undefined;
+  try {
+    const existing = document.getElementById(EARLY_HIDE_STYLE_ID);
+    if (existing === null) {
+      style = document.createElement("style");
+      style.id = EARLY_HIDE_STYLE_ID;
+      style.textContent = ".message-list{visibility:hidden!important}";
+      const target = document.head ?? document.documentElement;
+      if (target !== null) {
+        target.appendChild(style);
+      } else {
+        // document-start 极早期 documentElement 也可能还没建好，等它出现
+        const observer = new MutationObserver(() => {
+          const late = document.head ?? document.documentElement;
+          if (late === null) return;
+          late.appendChild(style!);
+          observer.disconnect();
+        });
+        observer.observe(document, { childList: true, subtree: true });
+        window.setTimeout(() => observer.disconnect(), 1000);
+      }
+    }
+  } catch (error) {
+    console.warn("[mcmodder][early] 早期隐藏注入失败", error);
+    return;
+  }
+
+  // 兜底：无论后面发生什么，3 秒后都要放出来
+  window.setTimeout(() => document.getElementById(EARLY_HIDE_STYLE_ID)?.remove(), 3000);
+
+  // 第二步：读配置判断有没有过滤规则。没有规则就把刚藏的放回去。
+  try {
+    const raw = GM_getValue("mcmodderSettings") as string | undefined;
+    const settings = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    const hasUserRule =
+      Boolean(settings.blacklistFilterMessage) &&
+      String(settings.userBlacklist ?? "").trim() !== "";
+    const hasTypeRule = String(settings.hiddenAttitudeTypes ?? "").trim() !== "";
+    if (!hasUserRule && !hasTypeRule) {
+      document.getElementById(EARLY_HIDE_STYLE_ID)?.remove();
+    }
+  } catch (error) {
+    // 读配置失败就不要一直藏着
+    document.getElementById(EARLY_HIDE_STYLE_ID)?.remove();
+    console.warn("[mcmodder][early] 读取配置失败，已取消早期隐藏", error);
+  }
+}
+
+injectEarlyHideForMessagePage();
+
 import { GM_getValue, GM_addValueChangeListener } from "$";
 import { Mcmodder } from "./Mcmodder";
 import { SupabaseUtils } from "./supabase/SupabaseUtils";

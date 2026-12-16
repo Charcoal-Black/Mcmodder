@@ -80,7 +80,9 @@ export function buildAttitudeMessageItem($template: JQuery, item: SupabaseAttitu
     .addClass("mcmodder-attitude-message")
     .toggleClass("mcmodder-attitude-unread", !item.is_read)
     .attr("data-mcmodder-attitude-message", String(item.id))
-    .attr("data-mcmodder-attitude-type", item.attitude_type);
+    .attr("data-mcmodder-attitude-type", item.attitude_type)
+    // 发送者 uid：黑名单过滤直接读这个，不用再从主页链接反解
+    .attr("data-mcmodder-from-uid", String(item.from_uid ?? ""));
 
   const profileUrl = Utils.getCenterURL(item.from_uid);
   $item.find(".avatar a").attr("href", profileUrl);

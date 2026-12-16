@@ -282,8 +282,6 @@ interface Settings {
   blacklistFilterMessage: boolean;
   /** 要隐藏的表态类型（短评结果条 + 消息中心通知），逗号分隔的 data-type */
   hiddenAttitudeTypes: string[];
-  /** 隐藏表态后，用假条目补齐数量，避免列表看起来变少 */
-  fakeFillHidden: boolean;
   autoVerifyDelay: number;
   splitScreenOnVerify: boolean;
   itemListStylePreview: boolean;

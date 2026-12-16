@@ -717,14 +717,6 @@ export const settings = [
             })),
           },
           {
-            id: "fakeFillHidden",
-            title: "用假条目补齐数量",
-            description:
-              "使用等量的假条目替换被隐藏的表态通知，让提示的消息数量与实际展示数量能够对应。",
-            type: "checkbox",
-            value: false,
-          },
-          {
             id: "alwaysNotify",
             title: "实时通讯",
             description: "设置短评动态提醒自动刷新间隔，单位为分钟，设置为小于 0.1 以禁用。",
