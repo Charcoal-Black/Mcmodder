@@ -30,6 +30,8 @@ const USER_STAT_ITEM = ".center-main.attitude .center-content.attitude-list > ul
 export function applyHiddenAttitudeTypes(configs: ConfigRepository): void {
   const types = configs.getSettings("hiddenAttitudeTypes") ?? [];
 
+  // `Utils.addStyle` 存在即跳过，而隐藏类型可能在运行中变化，先移除再写入
+  document.getElementById(STYLE_ID)?.remove();
   Utils.addStyle(buildCss(types), STYLE_ID);
   hideByDom(types);
   observe(types);
