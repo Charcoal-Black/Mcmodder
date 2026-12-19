@@ -47,7 +47,7 @@ export class BirthdayBlessingScheduleRequest extends ScheduleRequestType {
     if (!uid) return;
     const profile = this.configs.getAllProfile(uid);
     const birthday = profile.birthday;
-    if (birthday === undefined || birthday === null) return;
+    if (!Utils.isUsableBirthday(birthday)) return;
     const now = Date.now();
     if (Utils.getDaysUntilBirthday(birthday, now) !== 0) return;
     // 记录哪一天的生日已经祝福过
@@ -62,7 +62,7 @@ export class BirthdayBlessingScheduleRequest extends ScheduleRequestType {
     const blessings = BirthdayBlessingScheduleRequest.blessings;
     this.parent.modalBroadcaster.send("birthdayBlessing", {
       uid,
-      nickname: profile.nickname || `UID:${uid}`,
+      nickname: Utils.getUserDisplayName(uid, profile),
       // 蛋糕上最多摆 9 根蜡烛，只是蛋糕的极限，不是花海的极限
       candles: Utils.clamp(years, 1, 120),
       blessing: blessings[Math.floor(Math.random() * blessings.length)],

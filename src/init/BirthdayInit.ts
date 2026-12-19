@@ -1,4 +1,4 @@
-import { Utils } from "../Utils";
+import { Utils, type UserPriorityInfo } from "../Utils";
 import { Init } from "./Init";
 
 export class BirthdayInit extends Init {
@@ -12,49 +12,20 @@ export class BirthdayInit extends Init {
 
   /** 给收藏用户打上收藏标记（头像描边 + 星标 / 图钉 / 爱心） */
   private markAsFav(item: JQuery) {
-    item.addClass("user-fav");
+    item.addClass(Utils.getUserRelationClass("fav"));
     const avatar = item.hasClass("avatar") ? item : item.find(".avatar");
-    avatar
-      .addClass("mcmodder-favuser-avatar")
-      .addClass(Utils.getFavUserAvatarIcon(this.configs.getSettings("favUserDisplayStyle") ?? 0));
-  }
-
-  /**
-   * 自己的账号列表，当前登录的账号排在最前。
-   *
-   * `myProfiles` 是按记录顺序追加的，当前账号未必在首位；这里把它提到最前面，
-   * 这样同一天过生日时自己总在同一天的第一位。
-   */
-  private getMyProfileList() {
-    const myProfiles = this.configs.getSettingsAsNumberList("myProfiles") ?? [];
-    const index = myProfiles.indexOf(this.parent.currentUID);
-    if (index > 0) {
-      myProfiles.splice(index, 1);
-      myProfiles.unshift(this.parent.currentUID);
-    }
-    return myProfiles;
-  }
-
-  /**
-   * 已展示用户的排序 / 标记优先级：自己（含切换过的其它账号）> 收藏 > 其它。
-   *
-   * 返回越小越靠前；原生名单里的其它用户统一为 2。
-   */
-  private getPriority(uid: number, myProfileList: number[], userFavList: number[]) {
-    if (myProfileList.includes(uid)) return 0;
-    if (userFavList.includes(uid)) return 1;
-    return 2;
+    avatar.addClass(
+      Utils.getFavUserAvatarClasses(this.configs.getSettings("favUserDisplayStyle") ?? 0).join(" "),
+    );
   }
 
   /** 给展示项打上自身的标记（自己有单独的样式，不再叠加收藏样式） */
   private markAsMine(item: JQuery) {
-    item.addClass("user-my");
+    item.addClass(Utils.getUserRelationClass("my"));
   }
 
   private sortPeopleList() {
-    const userFavList = this.configs.getSettingsAsNumberList("userFavList") ?? [];
-    const recentlyVisited = this.configs.getSettingsAsNumberList("recentlyVisited") ?? [];
-    const myProfileList = this.getMyProfileList();
+    const userPriority = this.configs.getUserPriority();
     const itemMap = new Map<number, JQuery>();
     this.peopleList.children().each((_, _item) => {
       const item = $(_item);
@@ -63,13 +34,17 @@ export class BirthdayInit extends Init {
         itemMap.set(uid, item);
       }
     });
-    // 自己 > 收藏 > 最近串门；`getOrderedUserList` 会剔除自身账号，这里再拼回最前面
-    const userList = [
-      ...new Set([
-        ...myProfileList,
-        ...Utils.getOrderedUserList(userFavList, recentlyVisited, myProfileList),
-      ]),
-    ];
+    // 自己 > 收藏 > 最近串门 > 其它，按推荐优先级排序但不前置即将过生日的收藏用户
+    const userList = Utils.sortUserListByPriority(
+      [
+        ...new Set([
+          ...userPriority.myProfileList,
+          ...(this.configs.getSettingsAsNumberList("userFavList") ?? []),
+          ...(this.configs.getSettingsAsNumberList("recentlyVisited") ?? []),
+        ]),
+      ].filter(Boolean),
+      userPriority,
+    );
     userList.reverse().forEach((uid) => {
       const item = itemMap.get(uid);
       if (item === undefined) return;
@@ -77,10 +52,9 @@ export class BirthdayInit extends Init {
       if (firstChild.get(0) !== item.get(0)) {
         item.insertBefore(firstChild);
       }
-      const priority = this.getPriority(uid, myProfileList, userFavList);
-      if (priority === 0) this.markAsMine(item);
-      else if (priority === 1) this.markAsFav(item);
-      else item.addClass("user-recent");
+      const relation = userPriority.getRelation(uid);
+      if (relation === "fav") this.markAsFav(item);
+      else item.addClass(Utils.getUserRelationClass(relation));
     });
   }
 
@@ -94,13 +68,9 @@ export class BirthdayInit extends Init {
     return text && Number.isInteger(days) ? days : Number.POSITIVE_INFINITY;
   }
 
-  private getNickname(uid: number, profile: Profile) {
-    return profile.nickname || profile.username || `UID:${uid}`;
-  }
-
   /** 仿照原生结构生成一张「近期过生日」卡片 */
   private buildUpcomingCard(uid: number, profile: Profile, birthday: number, days: number) {
-    const nickname = this.getNickname(uid, profile);
+    const nickname = Utils.getUserDisplayName(uid, profile);
     const card = $(`
       <div class="up-card">
         <div class="avatar lg"><a target="_blank"></a></div>
@@ -129,11 +99,10 @@ export class BirthdayInit extends Init {
    * 最后才是站点原生名单里的其它用户。
    */
   private async insertUserIntoUpcomingList() {
-    const userFavList = this.configs.getSettingsAsNumberList("userFavList") ?? [];
-    const myProfileList = this.getMyProfileList();
-    const priority = (uid: number) => this.getPriority(uid, myProfileList, userFavList);
+    const userFavList = (this.configs.getSettingsAsNumberList("userFavList") ?? []).filter(Boolean);
+    const userPriority = this.configs.getUserPriority();
     // 需要保证出现在列表里的用户：自己 + 收藏
-    const targetUids = [...new Set([...myProfileList, ...userFavList])];
+    const targetUids = [...new Set([...userPriority.myProfileList, ...userFavList])];
     if (!targetUids.length) return;
 
     // 收藏功能开始记录生日之前收藏 / 切换的用户本地没有生日，这里补抓一次；
@@ -155,7 +124,7 @@ export class BirthdayInit extends Init {
       const uid = Utils.getCenterUIDFromURL(card.find(".name a").attr("href"));
       if (!uid) return;
       shownUids.add(uid);
-      this.decorateUpcomingCard(card, priority(uid));
+      this.decorateUpcomingCard(card, uid, userPriority);
     });
 
     // 原生列表里没有的用户：按需补一张卡片
@@ -164,22 +133,23 @@ export class BirthdayInit extends Init {
       const profile = this.configs.getAllProfile(uid);
       const birthday = profile.birthday;
       // `undefined` 未获取、`null` 未设置 / 未公开，两者都没有可用的日期
-      if (birthday === undefined || birthday === null) return;
+      if (!Utils.isUsableBirthday(birthday)) return;
       const days = Utils.getDaysUntilBirthday(birthday);
       // 2026-12-15 实测真实站点最远返回 16 天后过生日的用户，超出范围的不显示
       if (days > 16) return;
       const card = this.buildUpcomingCard(uid, profile, birthday, days);
-      this.decorateUpcomingCard(card, priority(uid));
+      this.decorateUpcomingCard(card, uid, userPriority);
       this.upcomingList.append(card);
     });
 
-    this.orderUpcomingList(myProfileList, userFavList);
+    this.orderUpcomingList(userPriority);
   }
 
   /** 给「近期过生日」卡片补标记：自己用 `user-my`，收藏沿用收藏标记 */
-  private decorateUpcomingCard(card: JQuery, priority: number) {
-    if (priority === 0) this.markAsMine(card);
-    else if (priority === 1) this.markAsFav(card);
+  private decorateUpcomingCard(card: JQuery, uid: number, userPriority: UserPriorityInfo) {
+    const relation = userPriority.getRelation(uid);
+    if (relation === "my") this.markAsMine(card);
+    else if (relation === "fav") this.markAsFav(card);
   }
 
   /**
@@ -189,13 +159,13 @@ export class BirthdayInit extends Init {
    * 自己之间按 `myProfiles` 顺序（当前账号最前），收藏之间按收藏顺序，其余保持站点原有顺序。
    * 顺序没有变化时不改动 DOM，避免无意义的变更。
    */
-  private orderUpcomingList(myProfileList: number[], userFavList: number[]) {
+  private orderUpcomingList(userPriority: UserPriorityInfo) {
     const cards = this.upcomingList.children(".up-card").get();
     const ordered = cards
       .map((element, index) => {
         const uid = Utils.getCenterUIDFromURL($(element).find(".name a").attr("href"));
-        const myIndex = myProfileList.indexOf(uid);
-        const favIndex = userFavList.indexOf(uid);
+        const myIndex = userPriority.getMyIndex(uid);
+        const favIndex = userPriority.getFavIndex(uid);
         const [priority, rank] =
           myIndex >= 0 ? [0, myIndex] : favIndex >= 0 ? [1, favIndex] : [2, index];
         return {
@@ -222,15 +192,15 @@ export class BirthdayInit extends Init {
     const currentMonth = Number(
       $("#calendar-month-label").text().split("年")[1].split("月")[0].trim(),
     );
-    const myProfileList = this.getMyProfileList();
-    const userFavList = this.configs.getSettingsAsNumberList("userFavList") ?? [];
+    const userFavList = (this.configs.getSettingsAsNumberList("userFavList") ?? []).filter(Boolean);
+    const myProfileList = this.configs.getUserPriority().myProfileList;
     const profiles = new Set([...myProfileList, ...userFavList]);
     const myProfiles = new Set(myProfileList);
     const userFavs = new Set(userFavList);
     const calendar = new Map<number, number[]>();
     profiles.forEach((uid) => {
       const birthday = this.configs.getProfile("birthday", uid);
-      if (birthday === undefined || birthday === null) return;
+      if (!Utils.isUsableBirthday(birthday)) return;
       const date = new Date(birthday);
       if (date.getMonth() + 1 !== currentMonth) return;
       const day = date.getDate();
@@ -250,9 +220,8 @@ export class BirthdayInit extends Init {
       const list = [
         ...uids.slice(0, 3).map((uid) => {
           const profile = this.configs.getAllProfile(uid);
-          const alt = this.getNickname(uid, profile);
-          const avatar = profile.avatar;
-          const src = Utils.getThumbnailOrIdenticonURL(avatar, uid);
+          const alt = Utils.getUserDisplayName(uid, profile);
+          const src = Utils.getThumbnailOrIdenticonURL(profile, uid);
           return { uid, src, alt };
         }),
         ...(imgs.toArray() as HTMLImageElement[])

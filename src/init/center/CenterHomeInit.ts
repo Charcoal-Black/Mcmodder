@@ -59,7 +59,11 @@ export class CenterHomeInit extends CenterBaseInit {
     } else {
       userBlacklist.push(uid);
       this.configs.setSettings("userBlacklist", userBlacklist.join(","));
-      Utils.commonMsg(`已将 UID:${uid} 加入用户黑名单~`);
+      if (this.configs.getSettingsAsNumberList("userFavList")?.includes(uid)) {
+        Utils.commonMsg(`您已成为 UID:${uid} 的黑粉！`);
+      } else {
+        Utils.commonMsg(`已将 UID:${uid} 加入用户黑名单~`);
+      }
     }
   }
 
@@ -77,25 +81,13 @@ export class CenterHomeInit extends CenterBaseInit {
     } else {
       userFavList.push(uid);
       this.configs.setSettings("userFavList", userFavList.join(","));
-      this.configs.setAllProfile(this.center.pageProfile, this.center.getPageUID());
-      Utils.commonMsg(`已将 UID:${uid} 加入我的收藏列表~`);
       // 顺带记录对方的生日，失败不影响收藏本身
-      void this.recordProfileBirthday(uid);
-    }
-  }
-
-  /** 收藏用户时顺带获取并记录对方的生日（未设置 / 未公开时记 `null`，避免反复抓取） */
-  private async recordProfileBirthday(uid: number) {
-    try {
-      // 当前页面正是对方主页时档案直接取自文档，只会多出一次社群页请求
-      const profile = await this.web.getProfile(uid, true);
-      // `undefined` 表示这次没取到（请求失败），保持原状下次再试
-      if (profile?.birthday === undefined) return;
-      // 请求期间用户可能已被移出收藏并删除了资料记录，此时不再重建
-      if (!this.configs.doesProfileDataExist(uid)) return;
-      this.configs.setProfile("birthday", profile.birthday, uid);
-    } catch (error) {
-      console.error("记录用户生日失败...", error);
+      void this.web.recordProfile(uid, { profile: this.center.pageProfile, withBirthday: true });
+      if (this.configs.getSettingsAsNumberList("userBlacklist")?.includes(uid)) {
+        Utils.commonMsg(`您已成为 UID:${uid} 的黑粉！`);
+      } else {
+        Utils.commonMsg(`已将 UID:${uid} 加入我的收藏列表~`);
+      }
     }
   }
 

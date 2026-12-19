@@ -314,7 +314,8 @@ export class WebFetchUtils {
    *
    * 个人中心是 SPA：`frame/CenterHome/` 片段只含统计数据与模组区域，
    * 昵称 / 注册名 / 头像 / 等级来自 `center.mcmod.cn/<uid>/` 页面框架的 meta 与头部，
-   * 因此需要并发发出两条请求；`withBirthday` 为 true 时再并发请求社群主页获取生日。
+   * 因此需要依次请求页面框架与 `CenterHome` 片段；任一请求失败即提前返回，
+   * 避免为不存在的用户继续发送无效请求。`withBirthday` 为 true 时最后再请求社群主页获取生日。
    *
    * 这是纯请求入口，不读写会话缓存；需要缓存与「优先复用当前页面」时用 `getProfile`。
    *
@@ -324,35 +325,32 @@ export class WebFetchUtils {
   async fetchProfile(uid: number, withBirthday = false): Promise<Profile | undefined> {
     uid = Number(uid);
     const url = Utils.getCenterURL(uid);
-    const [pageResp, frameResp, birthday] = await Promise.all([
-      this.createRequest(
-        {
-          url,
-          method: "GET",
-          // 失效 / 不存在的用户会重定向到错误页，手动重定向以便识别
-          redirect: "manual",
-          anonymous: true,
+    const pageResp = await this.createRequest(
+      {
+        url,
+        method: "GET",
+        // 失效 / 不存在的用户会重定向到错误页，手动重定向以便识别
+        redirect: "manual",
+        anonymous: true,
+      },
+      "从个人主页获取用户资料摘要",
+    );
+    if (pageResp.status > 300 || !pageResp.responseXML) return;
+
+    const frameResp = await this.createRequest(
+      {
+        method: "POST",
+        url: "https://center.mcmod.cn/frame/CenterHome/",
+        data: $.param({ uid }),
+        headers: {
+          // 站点要求表单编码的 uid，且 Referer 必须来自 center.mcmod.cn（缺失时返回空响应）
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          Referer: url,
         },
-        "从个人主页获取用户资料摘要",
-      ),
-      this.createRequest(
-        {
-          method: "POST",
-          url: "https://center.mcmod.cn/frame/CenterHome/",
-          data: $.param({ uid }),
-          headers: {
-            // 站点要求表单编码的 uid，且 Referer 必须来自 center.mcmod.cn（缺失时返回空响应）
-            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-            Referer: url,
-          },
-        },
-        "从个人主页获取用户资料详情",
-      ),
-      withBirthday ? this.fetchBirthday(uid) : undefined,
-    ]);
-    if (pageResp.status > 300 || frameResp.status > 300 || !pageResp.responseXML) {
-      return;
-    }
+      },
+      "从个人主页获取用户资料详情",
+    );
+    if (frameResp.status > 300) return;
 
     let frame: { state?: number; html?: string } | undefined;
     try {
@@ -367,8 +365,51 @@ export class WebFetchUtils {
     if (!profile.nickname) return;
 
     // 生日可能为 `null`（查询成功但未设置），同样写进档案
-    if (birthday !== undefined) profile.birthday = birthday;
+    if (withBirthday) {
+      const birthday = await this.fetchBirthday(uid);
+      if (birthday !== undefined) profile.birthday = birthday;
+    }
     return profile;
+  }
+
+  /**
+   * 获取用户档案并写入本地持久化存储。
+   *
+   * 传入 `profile` 时直接写入（当前页面已解析出该用户的档案）；否则通过 {@link fetchProfile} 获取。
+   * `withBirthday` 为 true 时同时获取并记录生日，仅收藏用户需要。
+   *
+   * @param uid 用户 UID。
+   * @param options.profile 已知的用户档案；缺省时调用 {@link fetchProfile}。
+   * @param options.withBirthday 是否一并获取并记录生日。
+   * @returns 写入的用户档案；获取失败时不写入并返回 `undefined`。
+   */
+  async recordProfile(uid: number, options: { profile?: Profile; withBirthday?: boolean } = {}) {
+    const { profile: knownProfile, withBirthday = false } = options;
+    if (knownProfile) {
+      this.configs.setAllProfile(knownProfile, uid);
+      // 当前页解析出的档案不含生日，异步补抓；失败不影响档案写入本身
+      if (withBirthday) void this.recordProfileBirthday(uid);
+      return knownProfile;
+    }
+    const profile = await this.fetchProfile(uid, withBirthday);
+    if (!profile) return;
+    this.configs.setAllProfile(profile, uid);
+    return profile;
+  }
+
+  /** 为已写入档案的用户补记生日（未设置 / 未公开时记 `null`，避免反复抓取） */
+  private async recordProfileBirthday(uid: number) {
+    try {
+      // 当前页面正是对方主页时档案直接取自文档，只会多出一次社群页请求
+      const profile = await this.getProfile(uid, true);
+      // `undefined` 表示这次没取到（请求失败），保持原状下次再试
+      if (profile?.birthday === undefined) return;
+      // 请求期间用户可能已被移出收藏并删除了资料记录，此时不再重建
+      if (!this.configs.doesProfileDataExist(uid)) return;
+      this.configs.setProfile("birthday", profile.birthday, uid);
+    } catch (error) {
+      console.error("记录用户生日失败...", error);
+    }
   }
 
   /**

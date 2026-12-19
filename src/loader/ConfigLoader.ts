@@ -694,11 +694,16 @@ export const settings = [
             visible: (ctx) => ctx.configs.getSettings("commentJumpEnabled"),
           },
           {
+            id: "userFavList",
+            title: "收藏用户",
+            description: "被收藏的用户将会在寿星日历和快捷串门列表中被置顶。",
+            type: "users",
+          },
+          {
             id: "userBlacklist",
-            title: "用户黑名单",
-            description:
-              "自动屏蔽所选定用户发布的短评和回复。输入要屏蔽的用户 UID，多个 UID 间用半角逗号隔开。",
-            type: "text",
+            title: "黑名单用户",
+            description: "自动屏蔽黑名单用户发布的短评和回复。",
+            type: "users",
           },
           {
             id: "blacklistFilterMessage",

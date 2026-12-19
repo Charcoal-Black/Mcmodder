@@ -33,6 +33,31 @@ const CP1252_CHAR_TO_BYTE: Record<string, number> = {
   Ÿ: 0x9f,
 };
 
+/** 用户与当前账号的关系，按优先级从高到低 */
+export type UserRelation = "my" | "fav" | "recent" | "normal";
+
+export interface UserPriorityInput {
+  currentUID: number;
+  myProfiles: number[];
+  userFavList: number[];
+  recentlyVisited: number[];
+}
+
+export interface UserPriorityInfo {
+  /** 规范化后的自己的账号列表：当前登录账号排在最前，其余保持 myProfiles 原始顺序 */
+  myProfileList: number[];
+  getRelation(uid: number): UserRelation;
+  /** 在规范化 `myProfileList` 中的下标，不属于自己时为 -1 */
+  getMyIndex(uid: number): number;
+  /** 在 `userFavList` 中的下标，未收藏时为 -1 */
+  getFavIndex(uid: number): number;
+  /** 近 100 次串门中的出现次数，未串门时为 0 */
+  getRecentCount(uid: number): number;
+}
+
+/** 推荐排序统计最近串门次数的窗口（条） */
+const RECENT_VISIT_WINDOW = 100;
+
 /**
  * 全局工具类：只承载不依赖 `Mcmodder` 上下文的静态工具函数。
  *
@@ -859,34 +884,101 @@ export class Utils {
     return Number.isInteger(uid) && uid > 0 ? uid : 0;
   }
 
+  /** 用户展示名：昵称优先，没有昵称时用用户名，都缺失时退回 `UID:<uid>` */
+  static getUserDisplayName(uid: number, profile: Profile) {
+    return profile.nickname || profile.username || `UID:${uid}`;
+  }
+
+  /** 用户与当前账号关系对应的样式类名（`normal` 返回空字符串，不添加额外类名） */
+  static getUserRelationClass(relation: UserRelation) {
+    return relation === "normal" ? "" : `user-${relation}`;
+  }
+
   /**
-   * 按「收藏优先、最近串门次数次之」的优先级合并用户 uid 列表。
+   * 根据配置生成用户优先级查询器。
    *
-   * 收藏用户按 `userFavList` 原顺序排在前面，最近串门过的用户按访问次数由多到少追加在后；
-   * 自身账号（`myProfileList`）与重复的 uid 会被剔除。
-   *
-   * @param userFavList 收藏用户 uid 列表。
-   * @param recentlyVisited 最近串门记录（同一 uid 可重复出现，表示访问次数）。
-   * @param myProfileList 自身账号 uid 列表。
+   * 自己的账号包含当前登录账号与 `myProfiles` 中的其它账号，当前登录账号固定排在最前；
+   * 最近串门次数只统计最近 {@link RECENT_VISIT_WINDOW} 条记录。
    */
-  static getOrderedUserList(
-    userFavList: number[],
-    recentlyVisited: number[],
-    myProfileList: number[],
+  static getUserPriority(input: UserPriorityInput): UserPriorityInfo {
+    const myProfileList = [
+      ...new Set([
+        ...(input.currentUID ? [input.currentUID] : []),
+        ...input.myProfiles.filter(Boolean),
+      ]),
+    ];
+    const myIndex = new Map(myProfileList.map((uid, index) => [uid, index]));
+
+    const favIndex = new Map<number, number>();
+    input.userFavList.filter(Boolean).forEach((uid, index) => {
+      if (!favIndex.has(uid)) favIndex.set(uid, index);
+    });
+
+    const recentCounts = new Map<number, number>();
+    input.recentlyVisited
+      .filter(Boolean)
+      .slice(-RECENT_VISIT_WINDOW)
+      .forEach((uid) => {
+        recentCounts.set(uid, (recentCounts.get(uid) ?? 0) + 1);
+      });
+
+    return {
+      myProfileList,
+      getRelation(uid: number): UserRelation {
+        if (myIndex.has(uid)) return "my";
+        if (favIndex.has(uid)) return "fav";
+        if (recentCounts.get(uid)) return "recent";
+        return "normal";
+      },
+      getMyIndex: (uid) => myIndex.get(uid) ?? -1,
+      getFavIndex: (uid) => favIndex.get(uid) ?? -1,
+      getRecentCount: (uid) => recentCounts.get(uid) ?? 0,
+    };
+  }
+
+  /**
+   * 按推荐优先级对用户 UID 列表排序。
+   *
+   * 顺序：自己的账号（当前登录账号在前，其余按 `myProfiles` 原始顺序）> 即将过生日的收藏用户
+   * （传入 `birthdayDays` 时按距离天数升序）> 其他收藏用户 > 最近串门过的用户（近 100 次次数降序）
+   * > 普通用户；同一优先级内保持 `userList` 的原始顺序。
+   *
+   * 不传 `birthdayDays` 时即退化为「自己 > 收藏 > 最近串门 > 普通用户」的基础优先级。
+   *
+   * @param userList 待排序的用户 UID 列表。
+   * @param priority `getUserPriority` 生成的优先级查询器。
+   * @param birthdayDays 收藏用户距离生日的天数（只包含需要前置的即将过生日用户）。
+   */
+  static sortUserListByPriority(
+    userList: number[],
+    priority: UserPriorityInfo,
+    birthdayDays?: ReadonlyMap<number, number>,
   ) {
-    const userRecentMap: Map<number, number> = new Map();
-    recentlyVisited.forEach((id) => {
-      const count = userRecentMap.get(id);
-      userRecentMap.set(id, count ? count + 1 : 1);
+    const rawIndex = new Map<number, number>();
+    userList.forEach((uid, index) => {
+      if (!rawIndex.has(uid)) rawIndex.set(uid, index);
     });
-    const userRecentCountList: { id: number; count: number }[] = [];
-    userRecentMap.forEach((count, id) => {
-      userRecentCountList.push({ id: id, count: count });
+    const getSortKey = (uid: number): [number, number, number] => {
+      const relation = priority.getRelation(uid);
+      if (relation === "my") return [0, priority.getMyIndex(uid), rawIndex.get(uid) ?? 0];
+      if (relation === "fav") {
+        const days = birthdayDays?.get(uid);
+        if (days !== undefined) return [1, days, rawIndex.get(uid) ?? 0];
+        return [2, rawIndex.get(uid) ?? 0, 0];
+      }
+      if (relation === "recent") {
+        return [3, -priority.getRecentCount(uid), rawIndex.get(uid) ?? 0];
+      }
+      return [4, rawIndex.get(uid) ?? 0, 0];
+    };
+    return [...userList].sort((a, b) => {
+      const ka = getSortKey(a);
+      const kb = getSortKey(b);
+      for (let i = 0; i < ka.length; i++) {
+        if (ka[i] !== kb[i]) return ka[i] - kb[i];
+      }
+      return 0;
     });
-    const userRecentList = userRecentCountList.sort((a, b) => b.count - a.count).map((e) => e.id);
-    return [...new Set(userFavList.concat(userRecentList))].filter(
-      (e) => !myProfileList.includes(e),
-    );
   }
 
   /**
@@ -896,6 +988,11 @@ export class Utils {
    */
   static getFavUserAvatarIcon(style: number) {
     return ["star", "pin", "heart"][style] ?? "star";
+  }
+
+  /** 收藏用户头像叠加的样式类：描边 + 按 `favUserDisplayStyle` 选择的图标类 */
+  static getFavUserAvatarClasses(style: number) {
+    return ["mcmodder-favuser-avatar", Utils.getFavUserAvatarIcon(style)];
   }
 
   /**
@@ -933,6 +1030,7 @@ export class Utils {
     const url = typeof avatar === "string" ? avatar : avatar.avatar;
     if (!url) return this.getIdenticonURL(uid);
     const ori = url.replace(/@\s+x\s+.jpg$/g, "");
+    if (ori.includes("/identicons/")) return ori;
     return `${ori}@${size}x${size}.jpg`;
   }
 
@@ -1705,6 +1803,11 @@ export class Utils {
     if (!match) return Date.parse(text ?? "");
     const [year, month, day, hour = 0, minute = 0, second = 0] = match;
     return Date.UTC(+year, +month - 1, +day, +hour, +minute, +second) - 8 * 60 * 60 * 1000;
+  }
+
+  /** 生日是否可用：`undefined` 表示尚未获取，`null` 表示用户未设置 / 未公开 */
+  static isUsableBirthday(birthday: number | null | undefined): birthday is number {
+    return birthday !== undefined && birthday !== null;
   }
 
   /**

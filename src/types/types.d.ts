@@ -277,6 +277,7 @@ interface Settings {
   missileAlertHeight: number;
   commentExpandHeight: number;
   commentJumpRequestLimit: number;
+  userFavList: string;
   userBlacklist: string;
   /** 是否把黑名单用户在消息中心发的表态、短评通知一并隐藏 */
   blacklistFilterMessage: boolean;
@@ -309,7 +310,6 @@ interface Settings {
   lastUid: number;
   lastRequestTime: number;
   itemCustomTypeList: ItemType[];
-  userFavList: string;
   /** 最近使用的自定义表态 emoji（JSON 数组字符串，本机维度） */
   attitudeRecentEmojis: string;
   recentlyVisited: string;
@@ -364,6 +364,7 @@ type InputType =
   | "number"
   | "slider"
   | "text"
+  | "users"
   | "colorpicker"
   | "keybind"
   | "dropdownMenu"
@@ -509,6 +510,15 @@ interface DropdownTextConfigParams extends ConfigParamsBase<
   suggestion?: InputSimplifiedSuggestion[];
 }
 
+/** 用户 UID 列表（值为逗号分隔的字符串） */
+interface UserListConfigParams extends ConfigParamsBase<
+  KeysOfType<Required<Settings>, string>,
+  string,
+  InputValueTextSet
+> {
+  type: "users";
+}
+
 /** `ConfigUtils.add` 接受的注册参数：以 `type` 区分的各种输入类型 */
 type ConfigParams =
   | CheckboxConfigParams
@@ -520,7 +530,8 @@ type ConfigParams =
   | DropdownConfigParams
   | DropdownTextConfigParams
   | BackgroundPoolConfigParams
-  | CheckboxGroupConfigParams;
+  | CheckboxGroupConfigParams
+  | UserListConfigParams;
 
 type ConfigValueOfType<T extends ConfigParams["type"]> = (ConfigParams & { type: T })["value"];
 

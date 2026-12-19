@@ -9,6 +9,7 @@ export class ConfigUtils {
     number: 0,
     slider: 0,
     text: "",
+    users: "",
     colorpicker: "#000",
     keybind: {},
     dropdownMenu: 0,

@@ -425,6 +425,20 @@ export class ConfigRepository {
   }
 
   /**
+   * 按当前登录账号、`myProfiles`、收藏列表与最近串门记录生成用户优先级查询器。
+   *
+   * 读取走缓存的 `mcmodderSettings`，在 `computed` / `watch` 中调用可随配置变化更新。
+   */
+  getUserPriority() {
+    return Utils.getUserPriority({
+      currentUID: this.parent.currentUID,
+      myProfiles: this.getSettingsAsNumberList("myProfiles") ?? [],
+      userFavList: this.getSettingsAsNumberList("userFavList") ?? [],
+      recentlyVisited: this.getSettingsAsNumberList("recentlyVisited") ?? [],
+    });
+  }
+
+  /**
    * 判断某个 UID 是否已缓存该用户的资料（`userProfile` 中是否存在该 id 的记录，不校验内容完整性）。
    *
    * @param uid 用户 UID，默认当前登录用户。
