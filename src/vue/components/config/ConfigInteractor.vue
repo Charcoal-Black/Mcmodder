@@ -2,7 +2,7 @@
   <div class="center-setting-block">
     <div
       class="setting-item"
-      :class="type !== 'backgroundPool' && type !== 'checkboxGroup' ? 'flex' : ''"
+      :class="['backgroundPool', 'checkboxGroup', 'users'].includes(type) ? '' : 'flex'"
     >
       <span v-if="type !== 'checkbox'">
         <MatchedText :text="titleText" :ranges="matchedRanges?.title" />
@@ -18,6 +18,14 @@
       />
       <TextInput
         v-else-if="type === 'text'"
+        :title="title"
+        :value="value as string"
+        :on-successful-change="onConfigSuccessfulChange"
+      />
+      <UserListInput
+        v-else-if="type === 'users'"
+        :id="id"
+        :parent="parent"
         :title="title"
         :value="value as string"
         :on-successful-change="onConfigSuccessfulChange"
@@ -106,6 +114,7 @@ import { ConfigUtils } from "../../../config/ConfigUtils";
 import { Utils } from "../../../Utils";
 import CheckboxInput from "../input/CheckboxInput.vue";
 import TextInput from "../input/TextInput.vue";
+import UserListInput from "../input/UserListInput.vue";
 import ColorpickerInput from "../input/ColorpickerInput.vue";
 import NumberInput from "../input/NumberInput.vue";
 import SliderInput from "../input/SliderInput.vue";
@@ -141,11 +150,12 @@ const value = props.configs.getSettingsWritableRef(props.id);
 
 const opt = computed(() => {
   const data = configOption.value;
-  const type = data.type;
-  switch (type) {
+  // 目前没有使用 `text` 类型的配置项；保留该分支以支持后续新增文本配置
+  if ((data.type as string) === "text") return {};
+  switch (data.type) {
     case "checkbox":
       return {};
-    case "text":
+    case "users":
       return {};
     case "colorpicker":
       return {};

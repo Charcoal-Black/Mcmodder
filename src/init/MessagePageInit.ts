@@ -1,7 +1,6 @@
 import { AttitudeSystem } from "../attitude/AttitudeSystem";
 import {
   buildAttitudeMessageItem,
-  FALLBACK_MESSAGE_ITEM,
   findAttitudeMessageTemplate,
   insertMessageItemByTime,
 } from "../attitude/attitudeMessageItem";
@@ -25,13 +24,14 @@ export class MessageInit extends Init {
   private refreshTimer?: number;
   private inboxSignature = "";
   private inboxFetching = false;
+  /** 黑名单预隐藏样式表的 id，便于多次调用时去重 */
+  private static readonly BL_STYLE_ID = "mcmodder-blacklist-css";
+  /** 已就地替换的条目标记，避免重复处理 */
+  private static readonly SWAPPED_ATTR = "data-mcmodder-swapped";
   /** 消息列表的黑名单过滤器；页面重渲染时重建 */
   private blacklistObserver?: MutationObserver;
-  /** 本轮被隐藏的表态通知数量与类型（供假条目补齐使用） */
-  private hiddenAttitudeCount = 0;
-  private hiddenAttitudeTypeList: ElementOf<typeof Values.nativeAttitudes>["type"][] = [];
-  /** 补齐请求的去抖定时器 */
-  private fakeFillTimer?: number;
+  /** 移除「早期隐藏」（由 main.ts 在 document-start 注入）的去抖定时器 */
+  private revealTimer?: number;
 
   canRun() {
     // 站内链接既有 `/message/` 也有 `/message?category=...`，两种形态都要命中
@@ -40,7 +40,12 @@ export class MessageInit extends Init {
 
   run() {
     this.bindCommentJumpHints();
-    this.startBlacklistObserver();
+    const hasFilterRules = this.startBlacklistObserver();
+    // 没有过滤规则时列表不需要改写，立刻解锁（否则会白等扩展/脚本的兜底超时）。
+    // 有规则时交给 swapIfBlacklisted —— 它每处理一条就重置 250ms 去抖，
+    // 等改写稳定后才解锁；这里提前 scheduleReveal 会导致消息还没异步加载完就放出来，
+    // 用户能看到「旧头像 -> 新头像」的替换过程。
+    if (!hasFilterRules) this.scheduleReveal();
 
     if (this.configs.getSettings("lieqi")) {
       $(".content-comment-attitude > i").attr("class", "fas fa-surprise");
@@ -191,57 +196,237 @@ export class MessageInit extends Init {
   private startBlacklistObserver() {
     const filterByUser = this.configs.getSettings("blacklistFilterMessage");
     const blacklist = filterByUser
-      ? (this.configs.getSettingsAsNumberList("userBlacklist") ?? [])
+      ? (this.configs.getSettingsAsNumberList("userBlacklist") ?? []).filter(
+          (uid) => Number.isInteger(uid) && uid > 0,
+        )
       : [];
     const hasTypeFilter = this.hiddenAttitudeTypes.length > 0;
-    if (blacklist.length === 0 && !hasTypeFilter) return;
+    if (blacklist.length === 0 && !hasTypeFilter) return false;
 
-    this.purgeBlacklisted(blacklist);
-
-    const list = document.querySelector(".message-list > ul");
-    if (list === null) return;
-    this.blacklistObserver?.disconnect();
-    this.blacklistObserver = new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        mutation.addedNodes.forEach((node) => {
-          if (node.nodeType !== Node.ELEMENT_NODE) return;
-          this.purgeIfBlacklisted($(node as HTMLElement), blacklist);
-        });
+    // 1. CSS 预隐藏：仅在「伪装替换」模式下启用 —— 元素插入的同一帧先藏起来，
+    //    等 JS 替换完内容并改掉主页链接后，规则自动失效、条目重新显示。
+    //    关闭替换时走「直接删除」路径，不需要这层 CSS（否则条目会一直藏着）。
+    {
+      // 只匹配**发送者**链接（头像 / 昵称），不能用裸的 `a[href*=...]` ——
+      // 消息条目里还有短评链接 `.content-reply > a`，它指向短评作者的主页；
+      // 若那个作者在黑名单里，整条消息会被误隐藏，而发送者其实是正常的。
+      const selectors: string[] = blacklist.flatMap((uid) => [
+        `.message-list > ul > li:has(.avatar a[href*="center.mcmod.cn/${uid}/"])`,
+        `.message-list > ul > li:has(.username b a[href*="center.mcmod.cn/${uid}/"])`,
+      ]);
+      // 命中「隐藏类型」的条目同样要预隐藏，否则它会在替换前先绘制一帧原始表情。
+      // 只匹配站点原生表态（`.content-comment-attitude`），脚本注入的自定义表态不动。
+      for (const type of this.hiddenAttitudeTypes) {
+        const iconClass = Values.nativeAttitudes.find((item) => item.type === type)?.iconClass;
+        if (iconClass === undefined) continue;
+        selectors.push(`.message-list > ul > li:has(.content-comment-attitude i.fas.${iconClass})`);
       }
-    });
-    this.blacklistObserver.observe(list, { childList: true });
-  }
-
-  /** 摘掉已渲染列表里所有黑名单条目 */
-  private purgeBlacklisted(blacklist: number[]) {
-    $(".message-list > ul > li").each((_, li) => {
-      this.purgeIfBlacklisted($(li), blacklist);
-    });
-  }
-
-  /** 单条命中黑名单或表态类型黑名单则立即移除 */
-  private purgeIfBlacklisted($item: JQuery, blacklist: number[]) {
-    if ($item.is(".mcmodder-attitude-summary")) return;
-    // 本就是自己补的假条目，不再参与过滤
-    if ($item.attr("data-mcmodder-fake") !== undefined) return;
-
-    // 表态类型过滤：脚本注入的条目带 data 属性；站点原生条目按图标 class 或中文名反查
-    const hiddenTypes = this.hiddenAttitudeTypes;
-    if (hiddenTypes.length > 0) {
-      const type = this.resolveAttitudeType($item);
-      if (type !== undefined && hiddenTypes.includes(type)) {
-        $item.remove();
-        this.hiddenAttitudeCount += 1;
-        this.hiddenAttitudeTypeList.push(type);
-        this.scheduleFakeFill();
-        return;
+      if (selectors.length > 0) {
+        // `Utils.addStyle` 的 id 是去重语义（存在即跳过），而这里每次 `run()` 都可能
+        // 生成不同规则（黑名单/隐藏类型会变），必须先移除旧标签再写入。
+        document.getElementById(MessageInit.BL_STYLE_ID)?.remove();
+        Utils.addStyle(`${selectors.join(",")}{display:none!important;}`, MessageInit.BL_STYLE_ID);
       }
     }
 
-    if (blacklist.length === 0) return;
-    const href = $item.find(".avatar a[href], .username b a[href]").first().attr("href") ?? "";
-    const uid = Number(href.match(/center\.mcmod\.cn\/(\d+)/)?.[1]);
-    if (Number.isInteger(uid) && blacklist.includes(uid)) $item.remove();
+    // 2. 处理已渲染的条目
+    this.swapBlacklisted(blacklist);
+
+    // 3. 观察器绑 `document.body`。
+    //
+    //    不能绑 `.message-list`：`run()` 执行时列表往往还没渲染（脚本自己注入的表态条目
+    //    更是在异步请求之后），绑不到就再也不会建起来 —— 而 CSS 预隐藏已经生效，
+    //    结果就是条目被藏住、永远等不到替换。绑 body 则从页面起点开始观察，
+    //    列表何时出现都能捕获。
+    this.blacklistObserver?.disconnect();
+    this.blacklistObserver = new MutationObserver((mutations) => {
+      let touched = false;
+      for (const mutation of mutations) {
+        mutation.addedNodes.forEach((node) => {
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+          const $node = $(node as HTMLElement);
+          if ($node.is("li")) {
+            this.swapIfBlacklisted($node, blacklist);
+            touched = true;
+          }
+          const $inner = $node.find("li");
+          if ($inner.length > 0) {
+            $inner.each((_, li) => this.swapIfBlacklisted($(li), blacklist));
+            touched = true;
+          }
+        });
+      }
+      if (touched) this.scheduleReveal();
+    });
+    this.blacklistObserver.observe(document.body, { childList: true, subtree: true });
+    return true;
+  }
+
+  /** 处理已渲染列表里所有命中黑名单的条目 */
+  private swapBlacklisted(blacklist: number[]) {
+    const $items = $(".message-list > ul > li");
+    $items.each((_, li) => {
+      this.swapIfBlacklisted($(li), blacklist);
+    });
+    // 即使一条都没命中也要调度解锁 —— 否则列表会一直藏着等兜底
+    if ($items.length > 0) this.scheduleReveal();
+  }
+
+  /**
+   * 把命中黑名单的条目**就地替换**成假内容，而不是删掉再补齐。
+   *
+   * 替换后把发送者主页链接改成 `javascript:void(0)` —— 这一步既断开了与真实用户的
+   * 关联，也让 `startBlacklistObserver` 里那条按主页链接匹配的隐藏规则自动失效，
+   * 于是条目在替换完成的瞬间重新显示，用户只看到替换后的内容。
+   */
+  private swapIfBlacklisted($item: JQuery, blacklist: number[]) {
+    // 只处理**站点原生**消息。
+    // `.mcmodder-attitude-message` 是脚本自己注入的自定义表态消息（🚀 / 贴纸等），
+    // 属于用户自己的表态记录，不能被黑名单或类型过滤动到；`.mcmodder-attitude-summary`
+    // 是统计行，同样跳过。
+    if ($item.is(".mcmodder-attitude-message, .mcmodder-attitude-summary")) return;
+    if ($item.attr(MessageInit.SWAPPED_ATTR) !== undefined) return;
+
+    // 先判断发送者是否在黑名单：命中则整条替换（下面还会把表态类型一并换成正面），
+    // 不能先走类型过滤，否则黑名单用户的表态会被直接删掉、看不到替换效果。
+    const declaredUid = Number($item.attr("data-mcmodder-from-uid"));
+    const $links = $item.find(".avatar a[href], .username b a[href]");
+    const hrefUid = Number(
+      ($links.first().attr("href") ?? "").match(/center\.mcmod\.cn\/(\d+)/)?.[1],
+    );
+    const uid = Number.isInteger(declaredUid) && declaredUid > 0 ? declaredUid : hrefUid;
+    const hitBlacklist = Number.isInteger(uid) && blacklist.includes(uid);
+
+    const hiddenTypes = this.hiddenAttitudeTypes;
+    const originalType =
+      hiddenTypes.length > 0 || hitBlacklist ? this.resolveAttitudeType($item) : undefined;
+    // 表态类型命中「隐藏」清单时也走替换：把徽标换成正面类型，条目本身保留，
+    // 这样列表数量不变、也看不到被屏蔽的表情。
+    const hitHiddenType = originalType !== undefined && hiddenTypes.includes(originalType as never);
+
+    if (!hitBlacklist && !hitHiddenType) return;
+
+    $item.attr(MessageInit.SWAPPED_ATTR, "1");
+
+    const nickname = buildDefaultNickname();
+    const fakeType = pickFakeAttitudeType(hiddenTypes);
+
+    // 头像与链接先统一换掉（CSS 的 `:has(...)` 因此不再命中，条目自动显示）
+    $item.find(".avatar img").attr({ src: Utils.getIdenticonURL(nickname), alt: nickname });
+    $links.attr("href", "javascript:void(0);");
+
+    // 重建为「表态」形态。
+    //
+    // 留言类消息原本是「QQ 酱 在我的个人主页留言 + 正文」，一眼就能看出被替换过；
+    // 改成「QQ 酱 表示很 ❤️有爱 + 真实短评摘要」，与站点原生的表态通知同构。
+    // 这也让不同类型的消息（留言 / 短评回复 / 表态）替换后外观统一。
+    this.rewriteAsAttitudeMessage($item, nickname, fakeType, blacklist);
+
+    // 时间换成最近几小时内的随机时刻
+    $item.find(".content-tools > li").first().text(buildFakeTimestamp());
+
+    this.scheduleReveal();
+  }
+
+  /**
+   * 把一条消息改写成「XX 表示很 <表情>」+ 短评摘要。
+   *
+   * 站点原生表态条目的结构：
+   * ```html
+   * <span class="username"><b><a>昵称</a></b>表示很<span class="content-comment-attitude">…</span></span>
+   * <span class="content-reply"><a>短评摘要</a></span>
+   * ```
+   * 这里重建这两块，其余（头像、时间、工具条）由调用方处理。
+   */
+  private rewriteAsAttitudeMessage(
+    $item: JQuery,
+    nickname: string,
+    attitudeType: string,
+    blacklist: number[],
+  ) {
+    const info = Values.nativeAttitudes.find((attitude) => attitude.type === attitudeType);
+    if (info === undefined) return;
+
+    // 1. 昵称部分：`<b><a>QQ酱xxx</a></b>表示很 <表情徽标>`
+    const $username = $item.find(".username").first();
+    if ($username.length > 0) {
+      $username.empty();
+      $username.append(
+        $("<b>").append($("<a>").attr({ href: "javascript:void(0);" }).text(nickname)),
+        document.createTextNode("表示很"),
+        $('<span class="badge badge-light content-comment-attitude"></span>')
+          .append($("<i>").addClass(`fas ${info.iconClass}`))
+          .append(document.createTextNode(info.name)),
+      );
+    }
+
+    // 2. 内容部分：整块重建为一条真实短评摘要。
+    //
+    //    不能只改 `<a>` 的文本 —— 留言类消息的正文常常分散在 `<a>` 与后面的
+    //    「（51楼）」里，只换 a 会留下「测试1234（51楼）」这种原样残渣。
+    //    整块清空后重新拼，楼层提示、原文一并消失。
+    const snippets = collectCommentSnippets(blacklist);
+    // 站点有两种正文容器：
+    // - `.content-reply`：表态 / 短评引用类消息（带引用气泡）
+    // - `.content-new`：留言类消息（普通正文，没有气泡）
+    // 只换文字不够 —— `content-new` 的外观就是"一段留言"，跟"对某条短评表态"
+    // 完全不同。所以连容器 class 一起改造成表态引用的形态，并补一个楼层提示，
+    // 让替换后的条目与站点原生表态消息同构。
+    // 一条消息可能同时存在多个内容容器（表态引用 + 留言正文），
+    // 只改第一个会留下另一个 —— 它会原样显示原文，href 还指向原发送者。
+    // 因此全部清掉，只在原位置重建一个。
+    const $contents = $item.find(".content-new, .content-reply");
+    if ($contents.length > 0 && snippets.length > 0) {
+      const snippet = snippets[Math.floor(Math.random() * snippets.length)];
+      // 优先沿用素材自带的真实楼层，没有才随手编一个
+      const floor = snippet.floor ?? 1000 + Math.floor(Math.random() * 19000);
+      const $rebuilt = $("<span>")
+        .attr("class", "content-reply bd-callout text-muted")
+        .append(
+          $("<a>").attr({ href: "javascript:void(0);" }).text(snippet.text),
+          $("<span>")
+            .attr({ title: `${floor}楼`, class: "text-muted small" })
+            .text(`（${floor}楼）`),
+        );
+      // 插在第一个内容容器的位置，再移除全部旧的
+      $contents.first().before($rebuilt);
+      $contents.remove();
+    }
+
+    // 工具条里的「查看」指向原短评（`center.mcmod.cn/<发送者UID>/#comment-…`），
+    // 留着会暴露被替换的发送者，直接去掉。
+    $item.find(".content-tools a").remove();
+  }
+
+  /**
+   * 移除 `main.ts` 在 document-start 注入的「早期隐藏」。
+   *
+   * 用去抖：每次处理条目就重置，等插入稳定后才放出列表；这样列表一次性显示为
+   * 替换后的结果，不会出现「原始内容先闪一下」。
+   */
+  private scheduleReveal() {
+    if (this.revealTimer !== undefined) window.clearTimeout(this.revealTimer);
+    this.revealTimer = window.setTimeout(() => {
+      // 先等列表里的头像图片加载完再解锁。
+      // 替换时直接改了 `img.src`，新图是异步下载的；若这时就解除隐藏，
+      // 会先看到旧图 / 空白，等新图到位再切换 —— 也就是「能看出头像在替换」。
+      const images = document.querySelectorAll<HTMLImageElement>(".message-list img");
+      let waiting = false;
+      images.forEach((img) => {
+        if (img.complete) return;
+        waiting = true;
+        img.addEventListener("load", () => this.scheduleReveal(), { once: true });
+        img.addEventListener("error", () => this.scheduleReveal(), { once: true });
+      });
+      if (waiting) return;
+
+      this.revealTimer = undefined;
+      // 前置脚本（userscript 形态）注入的样式
+      document.getElementById("mcmodder-early-hide")?.remove();
+      // 前置扩展（content_scripts.css 形态）的解锁开关 —— 扩展样式不落在 DOM 里，
+      // 只能靠 html 上的属性让它失效
+      document.documentElement.setAttribute("data-mcmodder-release", "1");
+    }, 250);
   }
 
   private isAttitudeType(type: string): type is ElementOf<typeof Values.nativeAttitudes>["type"] {
@@ -273,85 +458,6 @@ export class MessageInit extends Init {
 
     const name = $badge.attr("title") ?? $badge.text();
     return Utils.getKeyValueOfObject(Values.nativeAttitudeNameMap, name)?.type;
-  }
-
-  /** 合并多次过滤后的补齐请求，避免连续插入多条时反复重排 */
-  private scheduleFakeFill() {
-    if (this.fakeFillTimer !== undefined) window.clearTimeout(this.fakeFillTimer);
-    this.fakeFillTimer = window.setTimeout(() => {
-      this.fakeFillTimer = undefined;
-      this.fillFakeAttitudes();
-    }, 60);
-  }
-
-  /**
-   * 用假条目补齐被隐藏的表态通知。
-   *
-   * 克隆列表里第一条真实条目作骨架，替换昵称、头像、表态类型、短评摘要与时间；
-   * 表态类型从**本轮被隐藏的类型**里取，这样补上的正是被拿掉的那几种。
-   * 条目带 `data-mcmodder-fake` 标记，重渲染时先清掉再补，不会无限累积。
-   */
-  private fillFakeAttitudes(force = false) {
-    if (!force && !this.configs.getSettings("fakeFillHidden")) return;
-    const list = $(".message-list > ul").first();
-    if (!list.length) return;
-
-    // 先清掉上一次补的，按最新状态重建
-    list.children("li[data-mcmodder-fake]").remove();
-    const count = this.hiddenAttitudeCount;
-    if (count <= 0) {
-      return;
-    }
-
-    // 模板池：优先用真实条目（随机挑，避免全是同一条的翻版），
-    // 列表为空时退回内置模板
-    const $native = list
-      .children("li")
-      .not("[data-mcmodder-fake]")
-      .not(".mcmodder-attitude-summary");
-    const templates: Element[] =
-      $native.length > 0 ? $native.toArray() : [$(FALLBACK_MESSAGE_ITEM).get(0) as Element];
-
-    const snippets = collectCommentSnippets();
-    const types = this.hiddenAttitudeTypeList;
-    const limit = Math.min(count, 20);
-    const offset = Math.floor(Math.random() * Math.max(1, snippets.length));
-
-    for (let i = 0; i < limit; i += 1) {
-      const template = templates[Math.floor(Math.random() * templates.length)];
-      const $item = $(template).clone();
-      $item
-        .attr("data-mcmodder-fake", "1")
-        .removeClass("mcmodder-attitude-unread")
-        .removeAttr("data-mcmodder-attitude-message")
-        .removeAttr("data-mcmodder-attitude-type");
-
-      const nickname = buildDefaultNickname();
-      $item.find(".avatar img").attr({ src: Utils.getIdenticonURL(nickname), alt: nickname });
-      $item.find(".avatar a").attr("href", "javascript:void(0);");
-      $item.find(".username b a").attr("href", "javascript:void(0);").text(nickname);
-
-      // 表态类型：用正面类型，并渲染成站点原生的「图标 + 中文名」形态
-      const type = pickFakeAttitudeType(types);
-      const typeInfo = Values.nativeAttitudeTypeMap[type];
-      const $badge = $item.find(".content-comment-attitude").first();
-      if ($badge.length && typeInfo !== undefined) {
-        $badge
-          .empty()
-          .append($("<i>").addClass(`fas ${typeInfo.iconClass}`))
-          .append(document.createTextNode(typeInfo.name));
-      }
-
-      if (snippets.length > 0) {
-        // 打乱一次后按序取，避免同一批里出现重复文案
-        const snippet = snippets[(i + offset) % snippets.length];
-        $item.find(".content-reply > a").first().text(snippet).attr("href", "javascript:void(0);");
-        $item.find(".content-reply > span").remove();
-      }
-
-      $item.find(".content-tools > li").first().text(buildFakeTimestamp());
-      list.append($item);
-    }
   }
 
   /** 配置里要隐藏的表态类型 */
@@ -429,6 +535,7 @@ export class MessageInit extends Init {
         .appendTo($list);
     }
     $(".message-list > .message-empty").hide();
+
     void this.attitude.hydrateStickers($list);
   }
 

@@ -631,7 +631,8 @@ input[type="radio"]:disabled + label,
 .name-list .name-remove,
 .name-list li.main a,
 .name-list li.main input,
-.name-list li.main input::placeholder {
+.name-list li.main input::placeholder,
+.log-frame .block .title span {
   color: var(--mcmodder-color-danger-dark2);
 }
 .member-list .member-head-select {
@@ -926,7 +927,8 @@ body:not(.view),
 .btn-light,
 .btn-light.disabled,
 .btn-light:disabled,
-.btn-outline-dark {
+.btn-outline-dark,
+.log-frame .block .title {
   background-color: var(--mcmodder-color-background-dark1);
   color: var(--mcmodder-color-text);
 }

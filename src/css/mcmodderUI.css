@@ -103,6 +103,14 @@
 .btn-danger:not(:disabled):not(.disabled):focus {
   color: var(--mcmodder-color-danger-dark2);
 }
+.btn-success.disabled,
+.btn-success:disabled,
+.btn-warning.disabled,
+.btn-warning:disabled,
+.btn-danger.disabled,
+.btn-danger:disabled {
+  border: 1px solid var(--mcmodder-color-background);
+}
 .dropdown-menu > .active > a,
 .dropdown-menu > .active > a:hover,
 .dropdown-menu > .active > a:focus {
@@ -593,7 +601,7 @@ body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
   display: flex;
   justify-content: center;
 }
-.mcmodder-favuser .content {
+.mcmodder-userlist {
   display: flex;
   flex-direction: row;
   height: 100%;
@@ -601,17 +609,17 @@ body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
   overflow-x: auto;
   scrollbar-width: thin;
 }
-.mcmodder-favuser .user {
+.mcmodder-userlist .user {
   height: 100%;
   width: 60px;
   padding: 5px;
 }
-.mcmodder-favuser .avatar {
+.mcmodder-userlist .avatar {
   width: 50px;
   height: 50px;
   border: none;
 }
-.mcmodder-favuser .avatar img {
+.mcmodder-userlist .avatar img {
   width: 100%;
   height: 100%;
   text-align: center;
@@ -619,44 +627,30 @@ body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
   border-radius: 50%;
   transform: scale(1);
 }
-.mcmodder-favuser .nickname {
+.mcmodder-userlist .nickname {
   font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--mcmodder-color-text-dark2);
   text-wrap: nowrap;
+  text-align: center;
 }
-.mcmodder-favuser .nickname.delete-text {
+.mcmodder-userlist .nickname.delete-text {
   display: none;
 }
-.mcmodder-favuser.delete-mode .nickname {
+.mcmodder-userlist.delete-mode .nickname {
   display: none;
 }
-.mcmodder-favuser.delete-mode .nickname.delete-text {
+.mcmodder-userlist.delete-mode .nickname.delete-text {
   display: inherit;
 }
-.mcmodder-favuser.delete-mode .user:hover {
+.mcmodder-userlist.delete-mode .user:hover {
   background-color: var(--mcmodder-color-danger-transparent1);
 }
-.mcmodder-favuser.delete-mode .nickname {
+.mcmodder-userlist.delete-mode .nickname {
   color: var(--mcmodder-color-danger-dark2);
 }
-.mcmodder-favuser .edit {
-  position: absolute;
-  margin-left: 0.25em;
-  color: var(--mcmodder-color-button);
-  display: none;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-}
-.mcmodder-favuser:hover .edit {
-  display: inherit;
-}
-.mcmodder-favuser:hover .edit:hover {
-  color: var(--mcmodder-color-accent-dark2);
-}
-.mcmodder-favuser.delete-mode .user.deleted .avatar img {
+.mcmodder-userlist.delete-mode .user.deleted .avatar img {
   transition: transform 0.2s linear;
   transform: scale(0);
 }
@@ -671,10 +665,10 @@ body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
     transform: rotate(0);
   }
 }
-.mcmodder-favuser a:hover .avatar {
+.mcmodder-userlist a:hover .avatar {
   animation: mcmodder-favuser-hover 0.5s both 1;
 }
-.mcmodder-favuser:not(.delete-mode) a:hover .nickname {
+.mcmodder-userlist:not(.delete-mode) a:hover .nickname {
   color: var(--mcmodder-color-accent-dark1);
 }
 .user-fav .avatar,

@@ -694,11 +694,16 @@ export const settings = [
             visible: (ctx) => ctx.configs.getSettings("commentJumpEnabled"),
           },
           {
+            id: "userFavList",
+            title: "收藏用户",
+            description: "被收藏的用户将会在寿星日历和快捷串门列表中被置顶。",
+            type: "users",
+          },
+          {
             id: "userBlacklist",
-            title: "用户黑名单",
-            description:
-              "自动屏蔽所选定用户发布的短评和回复。输入要屏蔽的用户 UID，多个 UID 间用半角逗号隔开。",
-            type: "text",
+            title: "黑名单用户",
+            description: "自动屏蔽黑名单用户发布的短评和回复。",
+            type: "users",
           },
           {
             id: "blacklistFilterMessage",
@@ -715,14 +720,6 @@ export const settings = [
               text: `<span class="comment-attitude ${attitude.type} colourful"><i class="fas ${attitude.iconClass}">${attitude.type === "horsehead" ? "<sup>?</sup>" : ""}</i> <span>${attitude.name}</span></span>`,
               isHtml: true,
             })),
-          },
-          {
-            id: "fakeFillHidden",
-            title: "用假条目补齐数量",
-            description:
-              "使用等量的假条目替换被隐藏的表态通知，让提示的消息数量与实际展示数量能够对应。",
-            type: "checkbox",
-            value: false,
           },
           {
             id: "alwaysNotify",
@@ -924,8 +921,8 @@ export const settings = [
           },
           {
             id: "keybindVerifyCheck",
-            title: "需要检查",
-            description: "在此可修改助理需要检查的快捷键（仅审核助理可用）。",
+            title: "轻微问题",
+            description: "在此可修改助理轻微问题的快捷键（仅审核助理可用）。",
             type: "keybind",
             value: Utils.getXplatCtrlCombinationKey({
               shiftKey: true,

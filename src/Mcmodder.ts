@@ -326,6 +326,20 @@ export class Mcmodder {
    *
    * @param force 为 `true` 时即使已有记录也重新记录（自己的个人主页用它刷新）。
    */
+  /** 自动补抓当前账号档案/生日的跨标签页冷却时间（失败或并发时避免每页重复请求） */
+  private static readonly PROFILE_FETCH_COOLDOWN_MS = 10 * 60 * 1000;
+  private static readonly PROFILE_FETCH_COOLDOWN_KEY = "mcmodderProfileFetchCooldown";
+
+  private readProfileFetchCooldowns(): Record<string, number> {
+    try {
+      const raw = GM_getValue(Mcmodder.PROFILE_FETCH_COOLDOWN_KEY);
+      if (typeof raw === "string" && raw) return JSON.parse(raw) as Record<string, number>;
+    } catch {
+      // 损坏的冷却记录按空表处理
+    }
+    return {};
+  }
+
   async recordCurrentProfile(force = false) {
     const uid = this.currentUID;
     // 未登录（页头取不到自己的 UID）时无事可记
@@ -339,10 +353,30 @@ export class Mcmodder {
     }
 
     // 生日已获取（数字或 `null`）才算记录完整
-    const knownBirthday = this.configRepository.getAllProfile(uid).birthday;
-    if (!force && knownBirthday !== undefined) return;
+    const existingProfile = this.configRepository.getAllProfile(uid);
+    if (!force && existingProfile.birthday !== undefined) return;
+
+    if (!force) {
+      const now = Date.now();
+      const cooldowns = this.readProfileFetchCooldowns();
+      if ((cooldowns[uid] ?? 0) > now) return;
+      // 发起请求前先写入冷却时间戳，避免并发打开多标签页时重复触发三项请求
+      cooldowns[uid] = now + Mcmodder.PROFILE_FETCH_COOLDOWN_MS;
+      GM_setValue(Mcmodder.PROFILE_FETCH_COOLDOWN_KEY, JSON.stringify(cooldowns));
+    }
 
     try {
+      // 已有本地档案、仅缺生日时只补抓社群生日，不再重复请求个人主页摘要与详情
+      if (!force && existingProfile.nickname) {
+        const birthday = await this.web.fetchBirthday(uid);
+        if (birthday === undefined) return;
+        this.configRepository.setProfile("birthday", birthday, uid);
+        if (birthday != null && Utils.getDaysUntilBirthday(birthday) === 0) {
+          this.scheduleRequestUtils.run("birthdayBlessing");
+        }
+        return;
+      }
+
       // 生日只在社群个人中心页可见，所以这里会额外发一次社群请求
       const profile = await this.web.getProfile(uid, true);
       if (!profile) return;

@@ -153,11 +153,18 @@ export class CenterRankInit extends CenterBaseInit {
       .keydown((e) => editByteEvents.keydown(e));
 
     // 若未加载主页，则禁用输入框
-    if (!this.center.pageProfile)
-      $("#mcmodder-editnum, #mcmodder-editbyte").attr({
+    const disableSelector = [
+      this.center.pageProfile?.editNum === undefined ? "#mcmodder-editnum" : undefined,
+      this.center.pageProfile?.editByte === undefined ? "#mcmodder-editbyte" : undefined,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    if (disableSelector) {
+      $(disableSelector).attr({
         disabled: "disabled",
         placeholder: "需要从主页获取数据..",
       });
+    }
 
     // 从原生的 `width` 统一到目前使用的 `clip-path`
     this.refreshExpBar(totalExp);
