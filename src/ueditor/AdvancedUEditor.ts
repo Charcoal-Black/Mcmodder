@@ -353,10 +353,11 @@ export class AdvancedUEditor extends UEditor {
       .children()
       .click(() => {
         if (this.isEditorFullScreen())
-          Utils.addStyle(
-            "#editor-ueeditor > .edui-editor {background-color: var(--mcmodder-color-background);}",
-            "mcmodder-fullscreen-style",
-          );
+          Utils.addStyle({
+            value:
+              "#editor-ueeditor > .edui-editor {background-color: var(--mcmodder-color-background);}",
+            id: "mcmodder-fullscreen-style",
+          });
         else $("#mcmodder-fullscreen-style").remove();
       });
 
@@ -504,13 +505,11 @@ export class AdvancedUEditor extends UEditor {
     if (!this.$document || !this.head || !this.$outerFrame || !this.mdEditorOption) return;
     const c = this.mdEditorOption![1].getValue();
     if (c) {
-      await Utils.loadScript(
-        this.head,
-        null,
-        Values.assets.js.markdownit,
-        null,
-        "mcmodder-script-markdownit",
-      );
+      await Utils.loadScript({
+        loc: this.head,
+        src: Values.assets.js.markdownit,
+        id: "mcmodder-script-markdownit",
+      });
 
       if (!this.mdEditorApp && this.mdEditorContainer) {
         this.mdEditorApp = createApp(MainTextEditor, {
@@ -951,7 +950,11 @@ export class AdvancedUEditor extends UEditor {
    */
   async performSpacingPage() {
     if (!this.window || !this.head || !this.body || !this.$body) return;
-    await Utils.loadScript(this.head, null, Values.assets.js.pangu, null, "mcmodder-script-pangu");
+    await Utils.loadScript({
+      loc: this.head,
+      src: Values.assets.js.pangu,
+      id: "mcmodder-script-pangu",
+    });
     const isEditable = this.body.contentEditable;
     this.body.contentEditable = "false";
 

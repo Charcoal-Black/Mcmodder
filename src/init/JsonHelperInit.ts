@@ -17,10 +17,10 @@ export class JsonHelperInit extends Init {
     $(".common-nav .item").html(pageName);
     $(".search-frame, .eat-frame, .info-frame").remove();
 
-    // await Utils.loadScript(document.head, null, Values.assets.mcmod.js.bootstrap);
-    // await Utils.loadScript(document.head, null, Values.assets.mcmod.js.bootstrapSelect);
-    await Utils.loadScript(document.head, null, Values.assets.mcmod.js.sortable);
-    await Utils.loadScript(document.head, null, Values.assets.mcmod.js.tableSorter);
+    // await Utils.loadScript({ loc: document.head, src: Values.assets.mcmod.js.bootstrap });
+    // await Utils.loadScript({ loc: document.head, src: Values.assets.mcmod.js.bootstrapSelect });
+    await Utils.loadScript({ loc: document.head, src: Values.assets.mcmod.js.sortable });
+    await Utils.loadScript({ loc: document.head, src: Values.assets.mcmod.js.tableSorter });
     // $(`<link type="text/css" href="${ Values.assets.mcmod.css.bootstrapSelect }" rel="stylesheet">`).appendTo("head");
 
     const container = $("<div>").appendTo(".center");

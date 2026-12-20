@@ -116,7 +116,7 @@ export class UEditor {
     const isDark = $("html").hasClass("dark");
     this.parent.ueditorFrame.forEach((e) => {
       if (!e.document) return;
-      Utils.addStyle(this.parent.css, "", e.document);
+      Utils.addStyle({ value: this.parent.css, doc: e.document });
       // 以父页面实际的 dark 类为准，而不是父实例上可能滞后的 isNightMode：
       // 夜间模式自适应、跨标签页同步等场景下字段可能尚未刷新，
       // 若此时漏掉 dark 类，iframe 会继续使用亮色变量；

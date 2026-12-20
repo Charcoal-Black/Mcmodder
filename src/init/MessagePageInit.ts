@@ -225,7 +225,10 @@ export class MessageInit extends Init {
         // `Utils.addStyle` 的 id 是去重语义（存在即跳过），而这里每次 `run()` 都可能
         // 生成不同规则（黑名单/隐藏类型会变），必须先移除旧标签再写入。
         document.getElementById(MessageInit.BL_STYLE_ID)?.remove();
-        Utils.addStyle(`${selectors.join(",")}{display:none!important;}`, MessageInit.BL_STYLE_ID);
+        Utils.addStyle({
+          value: `${selectors.join(",")}{display:none!important;}`,
+          id: MessageInit.BL_STYLE_ID,
+        });
       }
     }
 

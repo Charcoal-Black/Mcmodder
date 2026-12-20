@@ -101,26 +101,26 @@ function onStructureSelectorChange(e: Event) {
 }
 
 async function loadScripts() {
-  await Utils.loadScript(document.head, null, Values.assets.mcmod.js.bootstrap);
-  await Utils.loadScript(document.head, null, Values.assets.mcmod.js.bootstrapSelect);
-  await Utils.loadScript(document.head, null, Values.assets.mcmod.js.three);
-  await Utils.loadScript(document.head, null, Values.assets.mcmod.js.threeOrbitControls);
-  await Utils.loadScript(document.head, null, Values.assets.mcmod.js.threeTween);
+  await Utils.loadScript({ loc: document.head, src: Values.assets.mcmod.js.bootstrap });
+  await Utils.loadScript({ loc: document.head, src: Values.assets.mcmod.js.bootstrapSelect });
+  await Utils.loadScript({ loc: document.head, src: Values.assets.mcmod.js.three });
+  await Utils.loadScript({ loc: document.head, src: Values.assets.mcmod.js.threeOrbitControls });
+  await Utils.loadScript({ loc: document.head, src: Values.assets.mcmod.js.threeTween });
   const gridHelper = (
     import.meta.glob("../../js/structureGridHelper.js", {
       query: "?raw",
       eager: true,
     })["../../js/structureGridHelper.js"] as { default: string }
   ).default;
-  Utils.loadScript(document.head, gridHelper, null, "module");
-  Utils.loadScript(
-    document.body,
-    `comment_container = ${parent.configRepository.getSettings("structureSelected") || "36016"};`,
-  );
-  await Utils.loadScripts(document.body, [
-    Values.assets.mcmod.js.structureBrowser,
-    Values.assets.mcmod.js.item,
-  ]);
+  Utils.loadScript({ loc: document.head, content: gridHelper, type: "module" });
+  Utils.loadScript({
+    loc: document.body,
+    content: `comment_container = ${parent.configRepository.getSettings("structureSelected") || "36016"};`,
+  });
+  await Utils.loadScripts({
+    loc: document.body,
+    srcs: [Values.assets.mcmod.js.structureBrowser, Values.assets.mcmod.js.item],
+  });
 }
 
 /** 宿主 `structure_browser` 用到的字段（仅本组件读到的部分） */

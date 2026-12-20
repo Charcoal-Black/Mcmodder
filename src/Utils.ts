@@ -1508,32 +1508,40 @@ export class Utils {
   /**
    * 向指定文档的 head 注入 `<style>`，可用 `id` 去重。
    *
-   * @param value 要注入的 CSS 文本。
-   * @param id 样式标签的 id；若该 id 已存在则跳过注入。
-   * @param doc 目标文档（默认当前 document，如编辑器 iframe 可传其 `document`）。
+   * 可直接传入 CSS 文本，或传对象形式。
    */
-  static addStyle(value: string, id = "", doc = document) {
+  static addStyle(value: string): void;
+  static addStyle(options: {
+    /** 要注入的 CSS 文本。 */
+    value: string;
+    /** 样式标签的 id；若该 id 已存在则跳过注入。 */
+    id?: string;
+    /** 目标文档（默认当前 document，如编辑器 iframe 可传其 `document`）。 */
+    doc?: Document;
+  }): void;
+  static addStyle(options: string | { value: string; id?: string; doc?: Document }) {
+    const value = typeof options === "string" ? options : options.value;
+    const id = typeof options === "string" ? "" : (options.id ?? "");
+    const doc = typeof options === "string" ? document : (options.doc ?? document);
     if (id && doc.getElementById(id)) return;
     const style = $('<style type="text/css">').appendTo($("head", doc)).html(value);
     if (id) style.attr("id", id);
   }
 
-  /**
-   * 按 `href` 或内联 `content` 加载样式表，返回加载完成/失败的 Promise，可用 `id` 去重。
-   *
-   * @param loc 挂载 `<link>` 的宿主元素。
-   * @param content 内联 CSS 内容（与 `href` 二选一）。
-   * @param href 外部样式表地址（与 `content` 二选一）。
-   * @param type 样式类型（默认 `"text/css"`）。
-   * @param id 标签 id；若目标文档中已存在该 id 则直接 resolve。
-   */
-  static loadStyle(
-    loc: HTMLElement,
-    content?: string | null,
-    href?: string | null,
-    type?: string | null,
-    id?: string,
-  ) {
+  /** 按 `href` 或内联 `content` 加载样式表，返回加载完成/失败的 Promise，可用 `id` 去重。 */
+  static loadStyle(options: {
+    /** 挂载 `<link>` 的宿主元素。 */
+    loc: HTMLElement;
+    /** 内联 CSS 内容（与 `href` 二选一）。 */
+    content?: string | null;
+    /** 外部样式表地址（与 `content` 二选一）。 */
+    href?: string | null;
+    /** 样式类型（默认 `"text/css"`）。 */
+    type?: string | null;
+    /** 标签 id；若目标文档中已存在该 id 则直接 resolve。 */
+    id?: string;
+  }) {
+    const { loc, content, href, type, id } = options;
     if (id && loc.ownerDocument.getElementById(id)) {
       return new Promise<void>((resolve) => {
         resolve();
@@ -1552,15 +1560,18 @@ export class Utils {
     });
   }
 
-  /**
-   * 向指定位置注入 `<script>`（内联 `content` 或外部 `src`），不等待加载结果。
-   *
-   * @param loc 挂载 `<script>` 的宿主元素。
-   * @param content 内联脚本内容（与 `src` 二选一）。
-   * @param src 外部脚本地址（与 `content` 二选一，以 async 方式加载）。
-   * @param type 脚本类型（默认 `"text/JavaScript"`）。
-   */
-  static addScript(loc: HTMLElement, content: string | null, src?: string, type?: string) {
+  /** 向指定位置注入 `<script>`（内联 `content` 或外部 `src`），不等待加载结果。 */
+  static addScript(options: {
+    /** 挂载 `<script>` 的宿主元素。 */
+    loc: HTMLElement;
+    /** 内联脚本内容（与 `src` 二选一）。 */
+    content?: string | null;
+    /** 外部脚本地址（与 `content` 二选一，以 async 方式加载）。 */
+    src?: string;
+    /** 脚本类型（默认 `"text/JavaScript"`）。 */
+    type?: string;
+  }) {
+    const { loc, content, src, type } = options;
     const script = document.createElement("script");
     script.type = type ? type : "text/JavaScript";
     if (content) script.innerHTML = content;
@@ -1571,24 +1582,22 @@ export class Utils {
     loc.appendChild(script);
   }
 
-  /**
-   * 按 `src` 或内联 `content` 加载脚本，返回加载完成/失败的 Promise，可用 `id` 去重。
-   *
-   * @param loc 挂载 `<script>` 的宿主元素。
-   * @param content 内联脚本内容（与 `src` 二选一）。
-   * @param src 外部脚本地址（与 `content` 二选一）。
-   * @param type 脚本类型（默认 `"text/JavaScript"`）。
-   * @param id 标签 id；若目标文档中已存在该 id 则直接 resolve。
-   * @param timeout 超时毫秒数；默认不限制，失败或超时会移除脚本标签。
-   */
-  static loadScript(
-    loc: HTMLElement,
-    content?: string | null,
-    src?: string | null,
-    type?: string | null,
-    id?: string,
-    timeout = 0,
-  ) {
+  /** 按 `src` 或内联 `content` 加载脚本，返回加载完成/失败的 Promise，可用 `id` 去重。 */
+  static loadScript(options: {
+    /** 挂载 `<script>` 的宿主元素。 */
+    loc: HTMLElement;
+    /** 内联脚本内容（与 `src` 二选一）。 */
+    content?: string | null;
+    /** 外部脚本地址（与 `content` 二选一）。 */
+    src?: string | null;
+    /** 脚本类型（默认 `"text/JavaScript"`）。 */
+    type?: string | null;
+    /** 标签 id；若目标文档中已存在该 id 则直接 resolve。 */
+    id?: string;
+    /** 超时毫秒数；默认不限制，失败或超时会移除脚本标签。 */
+    timeout?: number;
+  }) {
+    const { loc, content, src, type, id, timeout = 0 } = options;
     if (id && loc.ownerDocument.getElementById(id)) {
       return new Promise<void>((resolve) => {
         resolve();
@@ -1620,16 +1629,19 @@ export class Utils {
     });
   }
 
-  /**
-   * 并行加载多个外部脚本，全部完成后 resolve。
-   *
-   * @param loc 挂载 `<script>` 的宿主元素。
-   * @param srcList 待加载的外部脚本地址列表。
-   * @param type 脚本类型（默认 `"text/JavaScript"`）。
-   * @param id 标签 id（多个脚本共享同一 id，先到先得）。
-   */
-  static loadScripts(loc: HTMLElement, srcList: string[], type?: string | null, id?: string) {
-    return Promise.all(srcList.map((src) => this.loadScript(loc, null, src, type, id)));
+  /** 并行加载多个外部脚本，全部完成后 resolve。 */
+  static loadScripts(options: {
+    /** 挂载 `<script>` 的宿主元素。 */
+    loc: HTMLElement;
+    /** 待加载的外部脚本地址列表。 */
+    srcs: string[];
+    /** 脚本类型（默认 `"text/JavaScript"`）。 */
+    type?: string | null;
+    /** 标签 id（多个脚本共享同一 id，先到先得）。 */
+    id?: string;
+  }) {
+    const { loc, srcs: srcList, type, id } = options;
+    return Promise.all(srcList.map((src) => this.loadScript({ loc, src, type, id })));
   }
 
   /** 获取 UTC-8 时区下 0 点的毫秒时间戳，`num` 为相对天数偏移（正数向后，负数向前） */

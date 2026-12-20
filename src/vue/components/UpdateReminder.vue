@@ -29,15 +29,15 @@ const STYLE = "mcmodder-changelog-style";
 
 onMounted(() => {
   const bg = Values.assets.bg[Math.floor(Math.random() * Values.assets.bg.length)];
-  Utils.addStyle(
-    `
+  Utils.addStyle({
+    value: `
     .mcmodder-changelog-cover,
     .mcmodder-changelog-model {
       background-image: url(${bg});
     }
   `,
-    STYLE,
-  );
+    id: STYLE,
+  });
 });
 
 onUnmounted(() => {

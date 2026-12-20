@@ -67,14 +67,11 @@ export class SupabaseUtils {
   private static async loadFallback() {
     for (const src of this.fallbackSources) {
       try {
-        await Utils.loadScript(
-          document.head ?? document.documentElement,
-          null,
+        await Utils.loadScript({
+          loc: document.head ?? document.documentElement,
           src,
-          null,
-          undefined,
-          5000,
-        );
+          timeout: 5000,
+        });
         if (this.getSdk()) return;
         throw new Error("脚本加载后未找到 Supabase SDK");
       } catch (error) {

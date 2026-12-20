@@ -459,10 +459,10 @@ export class Mcmodder {
     $("#mcmodder-style-font").remove();
     switch (font) {
       case 1: {
-        Utils.addStyle(
-          `* {font-family: ${Values.assets.font.fontFamily[font]};}`,
-          "mcmodder-style-font",
-        );
+        Utils.addStyle({
+          value: `* {font-family: ${Values.assets.font.fontFamily[font]};}`,
+          id: "mcmodder-style-font",
+        });
         break;
       }
       case 2:
@@ -472,10 +472,10 @@ export class Mcmodder {
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
           <link href="${Values.assets.font.link[font]}" rel="stylesheet">
         `).appendTo("head");
-        Utils.addStyle(
-          `* {font-family: ${Values.assets.font.fontFamily[font]};}`,
-          "mcmodder-style-font",
-        );
+        Utils.addStyle({
+          value: `* {font-family: ${Values.assets.font.fontFamily[font]};}`,
+          id: "mcmodder-style-font",
+        });
         break;
       }
     }
@@ -668,10 +668,10 @@ export class Mcmodder {
     const icon = $("#mcmodder-pagewidth-switch i");
     if (this.configRepository.getSettings("preferredWiderScreen")) {
       this.preferredWiderScreen = true;
-      Utils.addStyle(
-        `.col-lg-12.mcmodder-class-page, .col-lg-12.common-center {width: 100%; margin: 0; margin-top: calc(6 * var(--mcmodder-width-padding-1));}`,
-        "mcmodder-pagewidth-controller",
-      );
+      Utils.addStyle({
+        value: `.col-lg-12.mcmodder-class-page, .col-lg-12.common-center {width: 100%; margin: 0; margin-top: calc(6 * var(--mcmodder-width-padding-1));}`,
+        id: "mcmodder-pagewidth-controller",
+      });
       icon.attr("class", "fa fa-compress");
     } else {
       this.preferredWiderScreen = false;

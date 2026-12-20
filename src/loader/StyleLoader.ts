@@ -627,7 +627,7 @@ export class StyleLoader {
       (newValue) => {
         const css = newValue.join("");
         $("#mcmodder-style-global").remove();
-        Utils.addStyle(css, "mcmodder-style-global");
+        Utils.addStyle({ value: css, id: "mcmodder-style-global" });
         parent.css = css;
       },
       {
