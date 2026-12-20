@@ -487,7 +487,11 @@ body .star_block .title .hover {
 }
 .class-excount .star .block-left,
 .bootstrap-tagsinput .tag {
-  background: linear-gradient(45deg, var(--mcmodder-color-primary), var(--mcmodder-color-accent));
+  background: linear-gradient(
+    45deg,
+    var(--mcmodder-color-primary-transparent1),
+    var(--mcmodder-color-accent-transparent1)
+  );
 }
 body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
   position: fixed;

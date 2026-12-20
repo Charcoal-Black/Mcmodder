@@ -64,6 +64,14 @@ export class AdvancedUEditor extends UEditor {
   protected htmlEditorApp?: InstanceType<typeof MainTextEditor>;
   /** Markdown 编辑器的挂载容器 */
   protected mdEditorContainer?: JQuery;
+  /**
+   * markdown-it 的加载状态。
+   *
+   * 只有「Markdown → HTML」需要 markdown-it，编辑器本身（CodeMirror 的 markdown mode 随产物打包）
+   * 不依赖它，因此编辑器可以先展开、解析库在后台加载；状态用于避免重复插入脚本标签，
+   * 并让失败后（重新开启开关或点击「重试」）能够再次尝试。
+   */
+  protected markdownItState: "idle" | "loading" | "loaded" | "warning" = "idle";
   /** Markdown 编辑器实例 */
   get mdEditor() {
     return this.mdEditorApp?.editor();
@@ -500,72 +508,28 @@ export class AdvancedUEditor extends UEditor {
    * 关闭时只是隐藏编辑器（实例保留），因此再次开启无需重新转换。
    *
    * 惰性创建的原因是 CodeMirror 初始化开销不小，且并非所有用户需要。
+   *
+   * # 为什么编辑器不等外部库
+   * CodeMirror 的 markdown mode 随产物打包，编辑器本身**不依赖** markdown-it；
+   * markdown-it 只有「Markdown → HTML」（{@link performMarkdownIt}）才用得到。
+   * 因此这里先把编辑器展开，解析库在后台加载（{@link ensureMarkdownIt}），
+   * 加载失败时由编辑器顶部的状态条显示错误并提供重试，而不是静默失败。
    */
   private async readyMarkdownEditor() {
     if (!this.$document || !this.head || !this.$outerFrame || !this.mdEditorOption) return;
     const c = this.mdEditorOption![1].getValue();
     if (c) {
-      await Utils.loadScript({
-        loc: this.head,
-        src: Values.assets.js.markdownit,
-        id: "mcmodder-script-markdownit",
-      });
-
-      if (!this.mdEditorApp && this.mdEditorContainer) {
-        this.mdEditorApp = createApp(MainTextEditor, {
-          id: "mcmodder-mdeditor",
-          icon: "fa-pencil",
-          title: "Markdown",
-          options: {
-            mode: "markdown",
-            theme: "mcmodder",
-          },
-          shouldWarn: () => this.currentTextLength >= this.autoUpdateEditorStatsThreshold,
-          onDisable: () => this.mdEditorOption?.[1].setCurrentValue(false),
-          onLoad: () => {
-            this.turndownSurvice = new TurndownService().use(gfm);
-            if (this.$body) {
-              const content = this.$body.clone();
-              content
-                .contents()
-                .filter((_, e) => e.tagName === "P")
-                .each((_, p) => {
-                  $(p)
-                    .contents()
-                    .filter((_, e) => e.nodeType == Node.TEXT_NODE)
-                    .each((_, e) => {
-                      const textNode = e as Node as Text;
-                      const text = textNode.data;
-                      const matchResult = text.match(/\[h[1-6]=.*?\]/);
-                      if (matchResult)
-                        matchResult.forEach((result) => {
-                          const index = text.indexOf(result);
-                          const mid = textNode.splitText(index);
-                          mid.splitText(result.length);
-                          const title = document.createElement(`h${text.charAt(2)}`);
-                          title.textContent = result.slice(4, -1);
-                          mid.replaceWith(title);
-                        });
-                    });
-                });
-              const converted = this.turndownSurvice.turndown(content.html());
-              this.mdEditor!.setValue(converted);
-            }
-          },
-        }).mount(this.mdEditorContainer!.get(0)) as InstanceType<typeof MainTextEditor>;
-        this.mdEditor!.on(
-          "change",
-          Utils.throttle(() => {
-            this.heightAutoResize();
-          }, 300),
-        );
-      }
-
-      if (this.isModrinthVer) $("#mcmodder-tool-md").click();
-      $("#mcmodder-tool-md").show();
+      // 先展开（容器可见后 CodeMirror 才能量到正确尺寸），再在后台加载解析库
       this.mdEditorContainer?.show();
+      this.mountMarkdownEditor();
+      $("#mcmodder-tool-md").show();
       $(this.verticalOption![0]).show();
       this.heightAutoResize();
+
+      const loaded = await this.ensureMarkdownIt();
+      // Modrinth 日志以 Markdown 存储：解析库就绪后才能自动把正文渲染一次
+      if (loaded && this.isModrinthVer && this.mdEditorOption[1].getValue())
+        $("#mcmodder-tool-md").click();
     } else {
       $("#mcmodder-tool-md").hide();
       this.mdEditorContainer?.hide();
@@ -574,6 +538,106 @@ export class AdvancedUEditor extends UEditor {
     }
     this.configs.setSettings("markdownIt", c);
     this.onEditorStateChange();
+  }
+
+  /**
+   * 惰性创建 Markdown 编辑器实例（不依赖任何外部库，可随时挂载）。
+   * 首次挂载时把当前正文反向转成 Markdown 灌入。
+   */
+  private mountMarkdownEditor() {
+    if (this.mdEditorApp || !this.mdEditorContainer) return;
+    this.mdEditorApp = createApp(MainTextEditor, {
+      id: "mcmodder-mdeditor",
+      icon: "fa-pencil",
+      title: "Markdown",
+      options: {
+        mode: "markdown",
+        theme: "mcmodder",
+      },
+      shouldWarn: () => this.currentTextLength >= this.autoUpdateEditorStatsThreshold,
+      onDisable: () => this.mdEditorOption?.[1].setCurrentValue(false),
+      // 状态条上的「重试」：重新拉取解析库，成功后自动清除错误提示
+      onRetry: () => void this.ensureMarkdownIt(),
+      onLoad: () => {
+        this.turndownSurvice = new TurndownService().use(gfm);
+        if (this.$body) {
+          const content = this.$body.clone();
+          content
+            .contents()
+            .filter((_, e) => e.tagName === "P")
+            .each((_, p) => {
+              $(p)
+                .contents()
+                .filter((_, e) => e.nodeType == Node.TEXT_NODE)
+                .each((_, e) => {
+                  const textNode = e as Node as Text;
+                  const text = textNode.data;
+                  const matchResult = text.match(/\[h[1-6]=.*?\]/);
+                  if (matchResult)
+                    matchResult.forEach((result) => {
+                      const index = text.indexOf(result);
+                      const mid = textNode.splitText(index);
+                      mid.splitText(result.length);
+                      const title = document.createElement(`h${text.charAt(2)}`);
+                      title.textContent = result.slice(4, -1);
+                      mid.replaceWith(title);
+                    });
+                });
+            });
+          const converted = this.turndownSurvice.turndown(content.html());
+          this.mdEditor!.setValue(converted);
+        }
+      },
+    }).mount(this.mdEditorContainer.get(0)) as InstanceType<typeof MainTextEditor>;
+    this.mdEditor!.on(
+      "change",
+      Utils.throttle(() => {
+        this.heightAutoResize();
+      }, 300),
+    );
+  }
+
+  /**
+   * 确保 markdown-it 已就绪（仅「Markdown → HTML」需要它）。
+   *
+   * 失败时**不抛出**：错误原因写进编辑器状态条，并留下「重试」按钮；
+   * 关闭开关后重新开启也会再次尝试加载。
+   *
+   * @returns 解析库是否可用。
+   */
+  private async ensureMarkdownIt(): Promise<boolean> {
+    if (this.markdownItState === "loaded") return true;
+    // 已在加载中：不重复插标签（`Utils.loadScript` 按 id 去重，重复调用只会拿到同一个未完成的状态）
+    if (this.markdownItState === "loading") return false;
+    this.markdownItState = "loading";
+    this.mdEditorApp?.setStatus("loading", "百科娘正在拼命准备 Markdown 解析库...！");
+    try {
+      await Utils.loadScript({
+        loc: this.head!,
+        src: Values.assets.js.markdownit,
+        id: "mcmodder-script-markdownit",
+        timeout: 15e3,
+      });
+      // 脚本标签加载成功不代表内容可用（例如 CDN 返回了错误页），此时全局对象并不存在。
+      // 删掉残留的标签，否则下次重试会因 id 已存在被 `Utils.loadScript` 直接判为成功。
+      if (typeof (this.window as any)?.markdownit !== "function") {
+        this.document?.getElementById("mcmodder-script-markdownit")?.remove();
+        throw new Error("脚本已加载，但未找到 markdownit 全局对象");
+      }
+      this.markdownItState = "loaded";
+      this.mdEditorApp?.setStatus(null);
+      return true;
+    } catch (error) {
+      this.markdownItState = "warning";
+      const message = error instanceof Error ? error.message : String(error);
+      this.mdEditorApp?.setStatus(
+        "warning",
+        "我们在试图加载 Markdown 解析库时遇到了一些问题... " +
+          "您仍然可以正常使用 Markdown 编辑器，但是暂时无法使用 Markdown 转 HTML 功能... " +
+          `(${message})`,
+      );
+      return false;
+    }
   }
 
   /**
@@ -726,7 +790,21 @@ export class AdvancedUEditor extends UEditor {
     const inlineCodeConverter = this.configs.getSettings("mdEditorInlineCodeConverter") ?? 0;
     const blockquoteConverter = this.configs.getSettings("mdEditorBlockquoteConverter") ?? 0;
 
-    const md = (this.window as any).markdownit();
+    // 编辑器不等解析库加载，用户可能在库就绪前就点了按钮，这里必须显式提示而不是抛错
+    const markdownit = (this.window as any)?.markdownit;
+    if (typeof markdownit !== "function") {
+      Utils.commonMsg(
+        this.markdownItState === "loading"
+          ? "Markdown 解析库仍在加载中，请稍候再试..."
+          : "网络连接错误，Markdown 解析库尚未就绪，正在重新尝试加载...",
+        false,
+      );
+      // 未在加载中（例如用户把顶部的警告条隐藏了），重新发起加载并让状态条重新出现
+      if (this.markdownItState !== "loading") void this.ensureMarkdownIt();
+      return;
+    }
+
+    const md = markdownit();
     // markdown-it 没有「软换行不输出字符」的选项（`breaks` 只决定软换行是否转成 <br>），
     // 默认情况下段落内的换行会被渲染成一个 "\n"。
     // 这里直接重写渲染规则，让软换行输出单个空格以实现「词间分隔」的作用。
