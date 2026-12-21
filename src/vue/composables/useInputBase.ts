@@ -6,7 +6,9 @@ import { Utils } from "../../Utils";
  *
  * 默认行为是**以内存中的 `valueRef` 为准**（`getDOMValue` 直接返回它），适用于选项式输入
  * （下拉、复选等 DOM 里没有自由文本的控件）；需要真实文本输入的组件（如 `TextInput`）传入
- * `getDOMValue` / `setDOMValue` 改为与某个 `inputRef` 同步。
+ * `getDOMValue` / `setDOMValue` 改为与某个 `inputRef` 同步。注意：组件若自己另存了一份值
+ * （如 `KeybindInput` 的按键对象），也必须传入这两个函数指向那份值，否则 `setCurrentValue`
+ * 会读到缺省的旧值，把修改吞掉。
  *
  * @param opts.inputRef 承载输入的元素；`getInstance` 返回它，`onMounted` 时用它做首次显示同步。
  * @param opts.value 初始值（写入 `valueRef`）。

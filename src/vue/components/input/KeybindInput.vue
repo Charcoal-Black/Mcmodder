@@ -27,8 +27,24 @@ const { getInstance, getValue, setCurrentValue, setDisplayValue } = useInputBase
   inputRef,
   value: props.value,
   validate,
+  getDOMValue,
+  setDOMValue,
   onSuccessfulChange: props.onSuccessfulChange,
 });
+
+/**
+ * 按键值没有自由文本：`<input>` 上的 `value` 只是由 `valueRef` 反向渲染出的展示文案，
+ * 真正的值只存在于 `valueRef`。因此取值 / 回填都必须落到它上面——
+ * 若沿用底座缺省实现（读底座内部的值），`setCurrentValue` 校验并提交的会是修改前的旧值，
+ * 按键修改永远写不进配置。
+ */
+function getDOMValue() {
+  return valueRef.value;
+}
+
+function setDOMValue(value: Key) {
+  valueRef.value = value;
+}
 
 const keyFinished = ref(true);
 const keyQueue = ref(0);
