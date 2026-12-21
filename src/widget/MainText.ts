@@ -34,7 +34,14 @@ export class MainText {
     let fandomFlag = false;
     this.container
       .find('> *:not(.item-data) a:not([href="javascript:void(0);"])')
-      .filter((_, c) => !!(c.textContent && (c.parentNode as Element)?.tagName != "LEGEND"))
+      .filter(
+        (_, c) =>
+          !!(
+            (c as HTMLAnchorElement).href.trim() &&
+            c.textContent &&
+            (c.parentNode as Element)?.tagName != "LEGEND"
+          ),
+      )
       .each((_, a) => {
         const key = a.textContent;
         const value = (a as HTMLAnchorElement).href.replaceAll(/https:\/\/www1?\.mcmod\.cn/g, "");
