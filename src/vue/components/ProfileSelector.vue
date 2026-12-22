@@ -44,7 +44,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { Mcmodder } from "../../Mcmodder";
+import type { Mcmodder } from "../../Mcmodder";
 import ProfileAbstract from "./ProfileAbstract.vue";
 import { Utils } from "../../Utils.ts";
 
@@ -76,7 +76,7 @@ function onClick(e: Event, uid: number, profile?: Profile) {
     configs.value.setSettingsAsNumberList("myProfiles", myUID.value);
     return;
   }
-  parent.switchProfile(uid).then((result) => {
+  parent.profile.switchProfile(uid).then((result) => {
     if (result) {
       uuid.value = profile?.uuid;
     }

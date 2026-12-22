@@ -4,7 +4,7 @@
 
 <script setup lang="ts">
 import { useTemplateRef } from "vue";
-import { Mcmodder } from "../../Mcmodder";
+import type { Mcmodder } from "../../Mcmodder";
 import type { Logger } from "../../widget/logger/Logger";
 import { Utils } from "../../Utils";
 

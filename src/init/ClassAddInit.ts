@@ -47,6 +47,6 @@ export class ClassAddInit extends Init {
       $("div.swiper-container").remove();
     }
 
-    this.parent.editorLoad();
+    this.parent.editor.editorLoad();
   }
 }

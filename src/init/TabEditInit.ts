@@ -659,7 +659,7 @@ export class TabEditInit extends Init {
       // .on("mouseleave", "input", e => this.onInputMouseleave(e))
       .on("change", "input", (e) => this.onInputChange(e))
       .on("keydown", "input", (e) => this.onInputKeydown(e));
-    this.parent.updateItemTooltip();
+    this.parent.page.updateItemTooltip();
     this.slotObserver.disconnect();
     this.slotObserver.observe($(".gui")[0], {
       attributes: true,
@@ -800,9 +800,9 @@ export class TabEditInit extends Init {
     tabEditHorizontalDivider.bindRight(ingredientSelectFrame);
     const ingredientSelector = $("#edit-page-1 > .tab-ul > .tab-li").first().children();
     ingredientSelector.appendTo(ingredientSelectWindow);
-    this.parent.updateScreenAttachedFrame(ingredientSelectWindow.get(0) as HTMLElement);
+    this.parent.page.updateScreenAttachedFrame(ingredientSelectWindow.get(0) as HTMLElement);
     setTimeout(() => {
-      this.parent.updateScreenAttachedFrame(ingredientSelectWindow.get(0) as HTMLElement);
+      this.parent.page.updateScreenAttachedFrame(ingredientSelectWindow.get(0) as HTMLElement);
     }, 1e3);
 
     this.modID = Number(

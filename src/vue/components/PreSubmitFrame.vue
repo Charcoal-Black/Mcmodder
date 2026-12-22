@@ -21,7 +21,7 @@
 
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from "vue";
-import { Mcmodder } from "../../Mcmodder";
+import type { Mcmodder } from "../../Mcmodder";
 import GenericTable from "./table/GenericTable.vue";
 import { TableUtils } from "../../table/Table.ts";
 import { Values } from "../../Values.ts";

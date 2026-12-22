@@ -379,11 +379,7 @@ watchEffect(() => {
 
   canCreateNew.value = !!(onModifySuggestion.value && selectionValue.value);
   selected.value = -1;
-  if (rawSuggestedList.length) {
-    selectable.value = true;
-  } else {
-    selectable.value = false;
-  }
+  selectable.value = !!rawSuggestedList.length;
   suggestedList.value = rawSuggestedList.filter((e) => e.score).sort((a, b) => b.score! - a.score!);
 });
 

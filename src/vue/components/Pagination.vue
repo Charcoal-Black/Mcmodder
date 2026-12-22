@@ -37,7 +37,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from "vue";
-import { Mcmodder } from "../../Mcmodder.ts";
+import type { Mcmodder } from "../../Mcmodder.ts";
 import { Utils } from "../../Utils.ts";
 import NumberInput from "./input/NumberInput.vue";
 

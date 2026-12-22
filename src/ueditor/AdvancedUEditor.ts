@@ -1,4 +1,4 @@
-import { Mcmodder } from "../Mcmodder";
+import type { Mcmodder } from "../Mcmodder";
 import { TemplateFrame } from "../TemplateFrame.ts";
 import { Utils } from "../Utils";
 import { Values } from "../Values";

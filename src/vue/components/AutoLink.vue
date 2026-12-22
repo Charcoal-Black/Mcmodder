@@ -143,7 +143,7 @@
  *   （isModDependenceMatches / isModExpansionMatches）或原版物品（isModVanilla）的条目得分更高。
  */
 import { computed, ref, shallowRef, triggerRef, useTemplateRef, watch } from "vue";
-import { Mcmodder } from "../../Mcmodder";
+import type { Mcmodder } from "../../Mcmodder";
 import CheckboxInput from "./input/CheckboxInput.vue";
 import { Utils } from "../../Utils.ts";
 import { Values } from "../../Values.ts";

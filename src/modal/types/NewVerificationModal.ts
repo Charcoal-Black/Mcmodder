@@ -1,5 +1,5 @@
 import { GM_openInTab } from "$";
-import { Mcmodder } from "../../Mcmodder";
+import type { Mcmodder } from "../../Mcmodder";
 import { ModalType } from "../ModalType";
 
 /** 「有新待审项」弹窗的跨标签页 payload：待审总数 */

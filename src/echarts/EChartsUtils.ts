@@ -1,5 +1,5 @@
 import type { ConfigRepository } from "../config/ConfigRepository";
-import { Mcmodder } from "../Mcmodder";
+import type { Mcmodder } from "../Mcmodder";
 import { Values } from "../Values";
 
 export class EchartsUtils {

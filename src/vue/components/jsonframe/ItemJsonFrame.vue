@@ -145,7 +145,6 @@ import { InferItemListRequestQueue } from "../../../requestqueue/InferRequestQue
 import { DetailedItemListRequestQueue } from "../../../requestqueue/DetailedItemRequestQueue.ts";
 import { GM_openInTab } from "$";
 import { Values } from "../../../Values.ts";
-import { Mcmodder } from "../../../Mcmodder.ts";
 import { BatchCommand } from "../../../table/command/BatchCommand.ts";
 import { EditRowCommand } from "../../../table/command/EditRowCommand.ts";
 import GenericTable from "../table/GenericTable.vue";
@@ -1088,7 +1087,7 @@ async function autoSubmitRow(selection: Arrayable<number>) {
 }
 
 async function getJSONByPage(page: number, table: TableContext<ItemJsonFrameApplication>) {
-  await getJSONFromURL(`${Mcmodder.URL_JSON_POST}&extra=&page=${page}`, table);
+  await getJSONFromURL(`${Values.urlJsonPost}&extra=&page=${page}`, table);
 }
 
 async function downloadAndImportFile(url: string) {
@@ -1121,7 +1120,7 @@ async function searchOnlineFiles() {
   swal.fire({
     title: "从收纳贴获取JSON",
     html: `<div class="jsonframe-bbs-filelist" />`,
-    footer: `<a target="_blank" href="${Mcmodder.URL_JSON_POST}">前往 JSON 收纳贴</a>`,
+    footer: `<a target="_blank" href="${Values.urlJsonPost}">前往 JSON 收纳贴</a>`,
     customClass: "swal2-popup-wider",
     showConfirmButton: false,
     showCancelButton: true,

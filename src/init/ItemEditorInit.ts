@@ -176,7 +176,7 @@ export class ItemEditorInit extends Init {
     const image128px = $("#icon-128x").val().trim();
     $("#icon-32x-editor").val(image32px);
     $("#icon-128x-editor").val(image128px);
-    this.parent.editorLoad();
+    this.parent.editor.editorLoad();
 
     // GIF 编辑器
     const smallGifContainer = $('<div class="mcmodder-gifviewer-frame">').insertAfter(

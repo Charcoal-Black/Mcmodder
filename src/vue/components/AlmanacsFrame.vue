@@ -22,7 +22,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { Mcmodder } from "../../Mcmodder.ts";
+import type { Mcmodder } from "../../Mcmodder.ts";
 import AlmanacsList from "./AlmanacsList.vue";
 import { Utils } from "../../Utils.ts";
 

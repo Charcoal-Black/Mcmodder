@@ -1,6 +1,6 @@
 import { computed, watch } from "vue";
 import { BackgroundPool } from "../background/BackgroundPool";
-import { Mcmodder } from "../Mcmodder";
+import type { Mcmodder } from "../Mcmodder";
 import { Utils } from "../Utils";
 
 /**
@@ -113,7 +113,7 @@ export class StyleLoader {
    *    并根据用户配置开关拼接 `base`/`mcmodderUI`/`tableThemeColor`/`tableLeftAlign`/
    *    `tabSelectorInfo`/`splitScreenOnVerify`/`codemirrorCss`/`aprilFools` 等静态 CSS；
    * 5. 合并结果存入 `parent.css` 并通过 `Utils.addStyle` 注入 `<head>`；
-   * 6. 写入 `--mcmodder-ratio-radius` 圆角比例变量，调用 `parent.updateNightMode()`
+   * 6. 写入 `--mcmodder-ratio-radius` 圆角比例变量，调用 `parent.appearance.updateNightMode()`
    *    应用当前主题，最后给防闪烁遮罩写入淡入动画并移除遮罩，完成首屏渲染。
    *
    * @param parent 组合根 `Mcmodder` 实例（取用 `configRepository`、`styleColors`、`css` 等）。
@@ -645,7 +645,7 @@ export class StyleLoader {
       { immediate: true },
     );
 
-    parent.updateNightMode();
+    parent.appearance.updateNightMode();
     const splashScreen = document.getElementById("mcmodder-splash-screen");
     if (splashScreen) {
       splashScreen.textContent = `body { animation: mcmodder-fadein .3s ease forwards; } @keyframes mcmodder-fadein { from { opacity: 0; } to { opacity: 1; } }`;

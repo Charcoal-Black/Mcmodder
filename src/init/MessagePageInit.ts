@@ -58,7 +58,7 @@ export class MessageInit extends Init {
     this.scheduleRefresh();
 
     // 进消息中心即视为已看到提醒：页头红点归零
-    void this.attitude.acknowledgeNew().then(() => this.parent.refreshBellNotify());
+    void this.attitude.acknowledgeNew().then(() => this.parent.messageBell.refreshBellNotify());
   }
 
   /**

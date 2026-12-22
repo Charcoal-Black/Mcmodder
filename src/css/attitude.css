@@ -5,7 +5,7 @@
  * 复用其类名会被误判成原生表态并发请求。
  *
  * emoji 走 Twemoji COLR 字体（`@font-face` 声明本身不触发下载，渲染到对应元素时才拉 woff2），
- * 由 `Mcmodder.updateAttitudeFont()` 按配置项挂载开关类。
+ * 由 `AppearanceController.updateAttitudeFont()` 按配置项挂载开关类。
  */
 
 /* Twemoji 字体与 emoji 字形 */

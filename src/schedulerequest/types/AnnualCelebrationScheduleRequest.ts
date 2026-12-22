@@ -116,7 +116,7 @@ export class AnnualCelebrationScheduleRequest extends ScheduleRequestType {
               active: true,
             });
         });
-      this.parent.updateItemTooltip();
+      this.parent.page.updateItemTooltip();
     }
   }
 }

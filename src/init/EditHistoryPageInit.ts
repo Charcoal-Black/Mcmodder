@@ -41,7 +41,7 @@ export class EditHistoryPageInit extends Init {
                 else $(li).removeAttr("style");
               });
             });
-          this.parent.updateItemTooltip();
+          this.parent.page.updateItemTooltip();
         }
       });
   }

@@ -1,5 +1,5 @@
 import { GM_addValueChangeListener, GM_deleteValue, GM_getValue, GM_setValue } from "$";
-import { Mcmodder } from "../Mcmodder";
+import type { Mcmodder } from "../Mcmodder";
 import { Utils } from "../Utils";
 import { Values } from "../Values";
 import { BirthdayBlessingModal } from "./types/BirthdayBlessingModal";

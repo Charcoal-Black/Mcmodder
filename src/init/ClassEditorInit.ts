@@ -76,7 +76,7 @@ export class ClassEditorInit extends Init {
       if (flag2) c.click();
     });
     if (flag) Utils.commonMsg("支持的 MC 版本存疑，请检查~", false);
-    this.parent.updateItemTooltip();
+    this.parent.page.updateItemTooltip();
   }
 
   private sortModRelationList(relationGroup: JQuery) {
@@ -402,7 +402,7 @@ export class ClassEditorInit extends Init {
   }
 
   run() {
-    if (!this.isClassAddPage()) this.parent.editorLoad();
+    if (!this.isClassAddPage()) this.parent.editor.editorLoad();
     setTimeout(() => {
       this.hideUnavailableVersion();
       $("#relation-frame .relation-version").each((_, _e) => {

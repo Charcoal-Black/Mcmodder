@@ -113,7 +113,7 @@ export class SupabaseUtils {
     await SupabaseUtils.prepare();
     this.syncInstance(true);
     if (this.instance && document.querySelector(".mcmodder-rednum")) {
-      void this.parent.refreshBellNotify().catch(() => {});
+      void this.parent.messageBell.refreshBellNotify().catch(() => {});
     }
   }
 

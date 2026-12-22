@@ -1,4 +1,4 @@
-import { Mcmodder } from "../../Mcmodder";
+import type { Mcmodder } from "../../Mcmodder";
 import { Utils } from "../../Utils";
 import { ModalType } from "../ModalType";
 

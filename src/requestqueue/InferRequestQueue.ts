@@ -1,5 +1,5 @@
 import type { GmResponseEvent } from "$";
-import { Mcmodder } from "../Mcmodder";
+import type { Mcmodder } from "../Mcmodder";
 import { Utils } from "../Utils";
 import { DynamicRequestQueue } from "./DynamicRequestQueue";
 import type { Logger } from "../widget/logger/Logger";

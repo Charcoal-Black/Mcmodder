@@ -1,5 +1,5 @@
 import type { ConfigRepository } from "../config/ConfigRepository";
-import { Mcmodder } from "../Mcmodder";
+import type { Mcmodder } from "../Mcmodder";
 import { Utils } from "../Utils";
 import { Values } from "../Values";
 import { addUploadFileButton } from "./UploadFileButton";
@@ -19,7 +19,7 @@ import { addUploadFileButton } from "./UploadFileButton";
  * 立刻访问 `editor.iframe` / `editor.document` 很可能拿到 undefined 或半成品节点。
  * 这里用 `setTimeout(0)` 把初始化推迟到当前任务之后，确保 DOM 已就绪。
  *
- * 该回调由 {@link Mcmodder.callEditor} 在观察到 `#edui1_iframeholder` 出现子节点后才触发，
+ * 该回调由 `EditorController.callEditor` 在观察到 `#edui1_iframeholder` 出现子节点后才触发，
  * 因此整条链路是「DOM 出现 → observer 触发 → 延迟 300ms 构造 → ready 回调 → 再延迟一拍 → init」。
  * 各层延迟都是历史踩坑后加的，**请勿随意缩短或去掉**。
  *

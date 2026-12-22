@@ -40,7 +40,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref, useTemplateRef } from "vue";
-import { Mcmodder } from "../../Mcmodder";
+import type { Mcmodder } from "../../Mcmodder";
 import { TableUtils } from "../../table/Table.ts";
 import { Utils } from "../../Utils.ts";
 import GenericTable from "./table/GenericTable.vue";

@@ -150,6 +150,7 @@ export class Values {
   static readonly hostname = window.location.href.startsWith("https://www1.mcmod.cn/")
     ? "https://www1.mcmod.cn"
     : "https://www.mcmod.cn";
+  static readonly urlJsonPost = "https://bbs.mcmod.cn/forum.php?mod=viewthread&tid=1281";
 
   /** 短评跨页跳转：消息中心把楼层/回复序号写进目标链接的 query，目标页据此缩小查找范围 */
   static readonly commentJump = {

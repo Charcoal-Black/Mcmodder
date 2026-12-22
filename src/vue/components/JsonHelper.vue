@@ -14,7 +14,7 @@
 </template>
 
 <script setup lang="ts">
-import { Mcmodder } from "../../Mcmodder";
+import type { Mcmodder } from "../../Mcmodder";
 import ItemJsonFrame from "./jsonframe/ItemJsonFrame.vue";
 import RecipeJsonFrame from "./jsonframe/RecipeJsonFrame.vue";
 

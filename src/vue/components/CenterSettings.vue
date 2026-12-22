@@ -206,7 +206,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
-import { Mcmodder } from "../../Mcmodder";
+import type { Mcmodder } from "../../Mcmodder";
 import { Values } from "../../Values";
 import { TableUtils } from "../../table/Table.ts";
 import ConfigInteractor from "./config/ConfigInteractor.vue";

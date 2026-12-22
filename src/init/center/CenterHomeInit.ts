@@ -166,7 +166,7 @@ export class CenterHomeInit extends CenterBaseInit {
 
     if (this.center.isMyPage()) {
       // 自己的账号：登记 myProfiles 并刷新档案（含登录信息与生日）
-      this.parent.recordCurrentProfile();
+      this.parent.profile.recordCurrentProfile();
     } else if (this.configs.doesProfileDataExist(this.center.getPageUID())) {
       const newProfile = this.center.pageProfile;
       if (newProfile) {
@@ -261,7 +261,7 @@ export class CenterHomeInit extends CenterBaseInit {
     }
 
     // 更新物品提示
-    this.parent.updateItemTooltip();
+    this.parent.page.updateItemTooltip();
 
     // 留言板区域
     setTimeout(() => new CommentInit(this.parent).run(), 1e3);
@@ -338,7 +338,7 @@ export class CenterHomeInit extends CenterBaseInit {
       .click((e) => {
         this.switchDisplayMode(e);
       });
-    this.parent.updateNightMode();
+    this.parent.appearance.updateNightMode();
   }
 
   private async switchDisplayMode(e: JQueryKeyEventObject) {

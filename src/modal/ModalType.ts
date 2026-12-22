@@ -1,5 +1,5 @@
 import type { ConfigRepository } from "../config/ConfigRepository";
-import { Mcmodder } from "../Mcmodder";
+import type { Mcmodder } from "../Mcmodder";
 
 /**
  * 跨标签页弹窗基类：每种可被广播的弹窗都继承本类，由 `ModalBroadcaster` 调度。

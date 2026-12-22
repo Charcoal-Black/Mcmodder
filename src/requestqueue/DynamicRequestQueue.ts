@@ -1,4 +1,4 @@
-import { Mcmodder } from "../Mcmodder";
+import type { Mcmodder } from "../Mcmodder";
 import { WebRequestQueue } from "./WebRequestQueue";
 import type { Logger } from "../widget/logger/Logger";
 

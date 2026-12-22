@@ -1,6 +1,6 @@
 import type { GmResponseEvent } from "$";
 import { BackupManager } from "../BackupManager";
-import { Mcmodder } from "../Mcmodder";
+import type { Mcmodder } from "../Mcmodder";
 import { Utils } from "../Utils";
 import type { Logger } from "../widget/logger/Logger";
 import { McmodderConsole } from "../widget/logger/Console";

@@ -295,6 +295,6 @@ export class VerifyPageInit extends Init {
     }, 1e3);
 
     // 更新工具提示
-    this.parent.updateItemTooltip();
+    this.parent.page.updateItemTooltip();
   }
 }
