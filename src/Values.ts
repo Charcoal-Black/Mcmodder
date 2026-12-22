@@ -245,6 +245,7 @@ export class Values {
       ).default,
     },
     storage: {
+      configName: "mcmodderJsonStorage",
       indexes: {
         mcmodderItemData: [
           "id",
@@ -610,9 +611,9 @@ export class Values {
     [0, 1, 2, 3, 4, 5, 6],
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], // 1.20 ~ 1.21
   ];
-  //26.1以后的版本列表 YY.D.H
+  // 26.1 以后的版本列表 YY.D.H
   static readonly newVersionList = [
-    [[], [0, 1, 2, 3]], // 26: 26.0(none), 26.1([0, 1, 2, 3])
+    [[], [0, 1, 2, 3, 4]], // 26: 26.0(none), 26.1([0, 1, 2, 3, 4])
   ];
 
   static readonly editTypes = {

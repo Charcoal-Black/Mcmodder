@@ -1,5 +1,6 @@
 import { GM_cookie, type GmXmlhttpRequestOption } from "$";
 import { AnimationFrameScheduler } from "./AnimationFrameScheduler";
+import { ensureArray } from "./CollectionUtils";
 import { Values } from "./Values";
 
 /** Windows-1252 在 0x80~0x9F 区间与 Unicode 字符的对应关系，用于还原乱码文本的原始字节 */
@@ -116,10 +117,11 @@ export class Utils {
     option: SweetAlertOption,
     interceptEvents: Record<string, (ev: Event) => unknown> = {},
   ) {
-    swal.fire(option).then(() => {
+    const resp = swal.fire(option).then((value) => {
       Object.entries(events).forEach(([eventName, callback]) => {
         window.removeEventListener(eventName, callback);
       });
+      return value;
     });
     const modal = $(".swal2-modal").get(0);
     const events: Record<string, (this: Window, ev: Event) => unknown> = {};
@@ -127,7 +129,7 @@ export class Utils {
       events[eventName] = (ev: Event) => {
         const target = ev.target;
         if (target instanceof Node && !(target instanceof Document) && modal.contains(target)) {
-          ev.stopPropagation();
+          ev.stopImmediatePropagation();
           callback(ev);
         }
       };
@@ -135,6 +137,7 @@ export class Utils {
     Object.entries(events).forEach(([eventName, callback]) => {
       window.addEventListener(eventName, callback, true);
     });
+    return resp;
   }
 
   // static rawMap(mods: Record<string, { default: string }>) {
@@ -346,6 +349,15 @@ export class Utils {
       val = obj[key];
       if (val === undefined || val === null || (typeof val === "number" && isNaN(val)))
         delete obj[key];
+    });
+  }
+
+  /** 就地删除对象中否值的属性 */
+  static deleteNullishProperties(obj: object) {
+    let val;
+    Utils.getKeys(obj).forEach((key) => {
+      val = obj[key];
+      if (!val) delete obj[key];
     });
   }
 
@@ -782,9 +794,8 @@ export class Utils {
   }
 
   /** 从 URL 中提取指定类型路径下的标识（字符串，如 `item/123.html` → `123`） */
-  static abstractLastFromURL(url: string, typeList: string | string[]) {
-    if (!url || !typeList) return "";
-    if (!(typeList instanceof Array)) typeList = [typeList];
+  static abstractLastFromURL(url: string, typeList: Arrayable<string>) {
+    typeList = ensureArray(typeList);
     let res;
     for (const type of typeList) {
       if (url.includes(type)) {
@@ -796,7 +807,7 @@ export class Utils {
   }
 
   /** 从 URL 中提取指定类型路径下的数字 ID（如 `item/123.html` → 123） */
-  static abstractIDFromURL(url: string, typeList: string | string[]) {
+  static abstractIDFromURL(url: string, typeList: Arrayable<string>) {
     return Number(Utils.abstractLastFromURL(url, typeList));
   }
 
@@ -2290,35 +2301,41 @@ export class Utils {
       regname = regname.replace(":entities/", ":");
     }
     data["regname"] = regname;
-    data["category"] = { 0: "1" };
+    if (item.metadata) data["metadata"] = item.metadata.toString();
+    data["category"] = { 0: (item.itemType ?? 1).toString() };
     data["type"] = item.creativeTabName;
-    data["icon-32x-data"] =
-      item.smallIcon || Utils.appendBase64ImgPrefix(Utils.getImageURLByItemID(item.id, 32)) || "";
-    data["icon-128x-data"] =
-      item.largeIcon || Utils.appendBase64ImgPrefix(Utils.getImageURLByItemID(item.id, 128)) || "";
-    data["is-general-node"] = "0";
-    data["is-general-parents"] = "0";
-    if (item.OredictList) data["oredict"] = Utils.parseOredictList(item.OredictList).join(",");
-    if (item.maxStackSize !== undefined) data["maxstack"] = item.maxStackSize.toString();
-    if (item.maxDurability !== undefined) data["damage"] = item.maxDurability.toString();
-    if (item.metadata !== undefined) data["metadata"] = item.metadata.toString();
+    if (item.smallIcon) data["icon-32x-data"] = item.smallIcon;
+    if (item.largeIcon) data["icon-128x-data"] = item.largeIcon;
+    data["is-general-node"] = item.generalTo ? "1" : "0";
+    data["is-general-parents"] = item.generalParent ? "1" : "0";
+    if (item.OredictList && item.OredictList !== "[]")
+      data["oredict"] = Utils.parseOredictList(item.OredictList).join(",");
+    if (item.maxStackSize) data["maxstack"] = item.maxStackSize.toString();
+    if (item.maxDurability) data["damage"] = item.maxDurability.toString();
     // if (item.tools) data["tools"] = item.tools;
 
     return res as McmodItemEditorData;
   }
 
-  /** 从物品编辑页 DOM 中解析完整物品信息为 `Item` */
-  static parseItemEditorDocument($doc: JQuery = $(document)) {
-    const headScript = $doc.find("head > script").last().html().split(";");
+  /**
+   * 从物品编辑页 DOM 中解析完整物品信息为 `Item`。
+   *
+   * @param withContent 是否需要保存正文内容
+   */
+  static parseItemEditorDocument($doc: JQuery = $(document), withContent?: boolean) {
+    const headScript = $doc.find("head > script").last().html().split(";var ");
     const bodyScript = $doc.find("body > script").last().html();
     const inputs = $doc.find(".input-group");
-    const nav = $doc.find(".common-nav li");
+    const nav = $doc.find(".common-nav .item");
+    const generalToHref = $doc.find(".isgeneral a").attr("href");
+    const generalTo = generalToHref && Utils.abstractIDFromURL(generalToHref, "item");
     const res: Item = {
-      id: Utils.abstractIDFromURL(nav.eq(8).find("a").attr("href"), "item"),
-      classID: Number(headScript[2].slice(16, -1)), // var nClassID = '1'
-      creativeTabName: headScript[3].slice(23, -1), // var strItemTypeName = 'foo'
-      smallIcon: Utils.appendBase64ImgPrefix(headScript[5]?.slice(7, -1)),
-      largeIcon: Utils.appendBase64ImgPrefix(headScript[7]?.slice(7, -1)),
+      id: Utils.abstractIDFromURL(nav.eq(3).attr("href"), "item"),
+      classID: Number(headScript[2].slice(12, -1)), // nClassID = '1'
+      itemType: Number(nav.eq(2).attr("href").split("-")[1]?.split(".html")[0] ?? 1),
+      creativeTabName: headScript[3].slice(19, -1), // strItemTypeName = 'foo'
+      smallIcon: headScript[4]?.slice(19, -1), // strItemIcon_32x = 'data:...
+      largeIcon: headScript[5]?.slice(20, -1), // // strItemIcon_128x = 'data:...
       name: inputs.find("[data-multi-id=name]").val(),
       englishName: inputs.find("[data-multi-id=ename]").val(),
       harvestTools: `[${bodyScript.split(");addItemTools(").slice(1).map(parseInt).join(",")}]`,
@@ -2327,12 +2344,61 @@ export class Utils {
       maxStackSize: Number(inputs.find("[data-multi-id=maxstack]").val()),
       registerName: inputs.find("[data-multi-id=regname]").val(),
       metadata: inputs.find("[data-multi-id=metadata]").val(),
+      generalParent: $doc.find("#item-is-general-parents").val() === "1" ? true : false,
+      ...(generalTo && Number.isInteger(generalTo) ? { generalTo } : undefined),
+      ...(withContent ? { content: $doc.find("#editor-ueeditor").text() } : undefined),
     };
     Utils.deleteEmptyProperties(res);
     const generalAlert = $(".edit-user-alert.isgeneral");
     if (generalAlert.length)
       res.generalTo = Utils.abstractIDFromURL(generalAlert.find("a").attr("href"), "item");
     return res;
+  }
+
+  static parsePayload(text: string, type?: "3"): McmodItemEditorData;
+  static parsePayload(
+    text: string,
+    type: keyof typeof Values.editTypes = "3",
+  ): McmodItemEditorData {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch (err) {
+      throw new Error(`JSON 解析失败：${err instanceof Error ? err.message : String(err)}`, {
+        cause: err,
+      });
+    }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      throw new Error("载荷必须是一个 JSON 对象。");
+    }
+    const payload = parsed as Record<string, unknown>;
+    const action = payload["action"];
+    const innerKey =
+      type === "1"
+        ? "class-data"
+        : type === "2"
+          ? "version-data"
+          : type === "3"
+            ? "item-data"
+            : type === "4"
+              ? "item-tab-data"
+              : type === "5"
+                ? "post-data"
+                : "author-data";
+    const inner = payload[innerKey];
+    if (typeof inner !== "object" || inner === null || Array.isArray(inner)) {
+      throw new Error(`载荷缺少有效的“${innerKey}”字段。`);
+    }
+    const actions = Values.editActionTypes
+      .filter((actionType) => actionType.type === type)
+      .map((actionType) => actionType.id) as string[];
+    if (typeof action !== "string" || !actions.includes(action)) {
+      throw new Error(
+        `“action”字段无效，须是下列值之一：${actions.map((action) => `"${action}"`).join(", ")}。`,
+      );
+    }
+
+    return parsed as McmodItemEditorData;
   }
 
   static createEditRequest(data: McmodItemEditorData) {

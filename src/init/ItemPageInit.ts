@@ -2,6 +2,7 @@ import { Utils } from "../Utils";
 import { MainText } from "../widget/MainText";
 import { Init } from "./Init";
 import { ItemTabInit } from "./ItemTabInit";
+import { quickEdit } from "../QuickEdit.ts";
 
 export class ItemPageInit extends Init {
   canRun() {
@@ -44,6 +45,29 @@ export class ItemPageInit extends Init {
       if (this.configs.getSettings("fastCopyName")) {
         Utils.addClickCopyEvent(c.find("a"), "物品名称");
       }
+    });
+
+    // 快速编辑
+    const classID = Utils.abstractIDFromURL($(".common-nav .item").eq(1).attr("href"), "class");
+    $(".maintext .tool .fa-pen-square").each((_, e) => {
+      const btn = $(e).parent("a");
+      const li = btn.parent("li");
+      const id = Utils.abstractIDFromURL(btn.attr("href"), "item/edit");
+      const li2 = $("<li>").insertAfter(li);
+      const btn2 = $('<a target="_blank"><i class="fas fa-rocket"></i>快速编辑</a>');
+      let loading = false;
+      const text = btn2
+        .contents()
+        .filter((_, e) => e.nodeType === Node.TEXT_NODE)
+        .get(0) as unknown as Text;
+      btn2.appendTo(li2).click(async () => {
+        if (loading) return;
+        loading = true;
+        text.textContent = "加载中...";
+        await quickEdit(this.parent, id, classID);
+        loading = false;
+        text.textContent = "快速编辑";
+      });
     });
 
     // 矿物词典

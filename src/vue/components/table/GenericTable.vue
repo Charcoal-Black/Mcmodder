@@ -17,7 +17,7 @@
         <ProgressBar ref="progressBar" />
       </div>
     </div>
-    <table class="mcmodder-table">
+    <table class="table mcmodder-table">
       <thead>
         <th v-for="(option, index) in columnOptions" :key="index" v-html="option.name" />
       </thead>

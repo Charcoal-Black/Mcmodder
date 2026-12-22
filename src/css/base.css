@@ -1023,8 +1023,6 @@ body:not(.view),
 }
 .mcmodder-table-container {
   position: relative;
-  transition: height 1s ease 0s;
-  min-height: 150px;
   margin-bottom: 0;
 }
 .mcmodder-table-loading-overlay {
@@ -1279,6 +1277,7 @@ body:not(.view),
 }
 .mcmodder-table {
   margin-top: 0;
+  margin-bottom: 0;
   background-color: var(--mcmodder-color-background-transparent);
   overflow: hidden;
 }
@@ -1806,17 +1805,21 @@ body .top-main .pulldown .arrow {
    「按字对比」会被省略号截掉一个字符。这里给控件统一 26px 高、14px 字号，
    下拉按 7.5em 自适应；皮肤层（mcmodderUI.css 后注入）给整簇加的 padding/阴影
    一并压掉，右缘才能与统计条对齐。 */
+/* 统计条是结果区之外的控制条：不参与收缩。
+   否则容器高度不足时它会被压扁，出现竖向滚动条、文字被裁切。 */
 #mcmodder-text-area .mcmodder-text-stats {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 0.3em;
   margin-bottom: 0.2em;
   overflow-x: auto;
+  overflow-y: hidden;
 }
 #mcmodder-text-area .mcmodder-text-stats .stats-num {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  overflow-x: auto;
   padding: 4px;
 }
 #mcmodder-text-area .mcmodder-text-stats .stats-num > span {
@@ -1829,6 +1832,7 @@ body .top-main .pulldown .arrow {
   margin-left: auto;
   margin-right: 0;
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 0.2em;
   font-size: 14px;
@@ -2642,7 +2646,6 @@ body .top-main .info .more-info .top_content a:hover,
   margin-bottom: 0;
 }
 .jsonframe-content {
-  min-height: 300px;
   background-color: var(--mcmodder-color-accent-transparent2);
   width: 100%;
   overflow: auto;
@@ -2678,6 +2681,7 @@ body .top-main .info .more-info .top_content a:hover,
   image-rendering: pixelated;
 }
 .jsonframe-oredict {
+  font-size: 75% !important;
   margin-right: 0.25em;
 }
 html .qlayout-card {

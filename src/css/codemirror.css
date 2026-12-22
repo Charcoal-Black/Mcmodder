@@ -1,3 +1,13 @@
+/*
+ * 自定义字体的 `* { font-family: ... }` 会直接命中 CodeMirror 行内嵌套的 span，
+ * 其声明优先于从 `.CodeMirror` / `pre.CodeMirror-line` 继承来的等宽字体。
+ * 这里用更高优先级的规则把编辑器内部固定回等宽字体。
+ */
+.CodeMirror,
+.CodeMirror * {
+  font-family: var(--mcmodder-font-monospace);
+}
+
 .cm-s-mcmodder span.cm-keyword {
   color: var(--mcmodder-color-cm-keyword-universal);
 }

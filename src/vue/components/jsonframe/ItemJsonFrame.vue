@@ -173,54 +173,8 @@ const props = withDefaults(
   },
 );
 
-const configName = "mcmodderJsonStorage";
-const columnOptions = {
-  itemType: [
-    "类型",
-    (type, item) => {
-      return props.parent.configRepository.getItemTypeHTML(item.classID, type).prop("outerHTML");
-    },
-  ],
-  smallIcon: ["小", TableUtils.DISPLAYRULE_IMAGE_BASE64],
-  largeIcon: ["大", TableUtils.DISPLAYRULE_IMAGE_BASE64],
-  id: ["资料 ID", TableUtils.DISPLAYRULE_LINK_ITEM],
-  branch: "分支",
-  relation: [
-    "关联",
-    (_, data) => {
-      if (data.generalParent)
-        return `<span class="mcmodder-general"><strong>综合父资料</strong></span> <span class="text-muted">(${data.generalNum})</span>`;
-      if (data.generalTo)
-        return `<span class="mcmodder-general">综合</span>至 <a href="javascript:void(0)" class="mcmodder-table-goto" data-goto-key="id" data-goto-value="${data.generalTo}">${data.generalTo}</a>`;
-      if (data.jumpTo)
-        return `<span class="mcmodder-jump">合并</span>至 <a href="javascript:void(0)" class="mcmodder-table-goto" data-goto-key="id" data-goto-value="${data.jumpTo}">${data.jumpTo}</a>`;
-      return null;
-    },
-  ],
-  name: ["主要名称", Utils.getFormattedCodeDecoratedHTML],
-  englishName: ["次要名称", Utils.getFormattedCodeDecoratedHTML],
-  creativeTabName: "分类",
-  type: "种类",
-  registerName: ["注册名", TableUtils.DISPLAYRULE_MONOSPACE],
-  metadata: ["元数据", TableUtils.DISPLAYRULE_NUMBER],
-  OredictList: [
-    "矿物词典/物品标签",
-    (data) => {
-      if (!data || data.charAt(0) != "[") return data;
-      const res: string[] = [];
-      const entries = data.slice(1, -1).split(",") as string[];
-      entries.forEach((entry) => {
-        entry = entry.trim();
-        res.push(
-          `<a class="jsonframe-oredict badge mcmodder-monospace" target="_blank" href="${Utils.getOredictURL(entry)}">${entry}</a>`,
-        );
-      });
-      return res.join("");
-    },
-  ],
-  maxStackSize: ["最大堆叠", TableUtils.DISPLAYRULE_NUMBER],
-  maxDurability: ["最大耐久", TableUtils.DISPLAYRULE_NUMBER],
-} satisfies ColumnOptionsInitializer<Item>;
+const configName = Values.assets.storage.configName;
+const columnOptions = TableUtils.itemColumns(props.parent.configRepository);
 const editConfigs = {
   id: "number",
   itemType: {

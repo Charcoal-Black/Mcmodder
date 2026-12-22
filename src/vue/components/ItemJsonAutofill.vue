@@ -4,7 +4,7 @@
       <p class="title">JSON快速填充:</p>
       <input
         v-model="raw"
-        class="mcmodder-monospace form-control"
+        class="mcmodder-json-autofill-input mcmodder-monospace form-control"
         placeholder="粘贴 JSON 物品导出行于此处以快速填充基本信息.."
         @change="
           () => error && console.warn('[Mcmodder] 试图解析或快速填充物品导出行时出现错误: ', error)
@@ -28,51 +28,50 @@
           >
         </p>
       </div>
+      <div class="mcmodder-json-search">
+        <button class="btn btn-dark" :disabled="isSearching" @click="onSearchJson">
+          在本地 JSON 中查找此物品...
+        </button>
+        <!-- <button class="btn btn-dark" @click="toggleOverwriteSelector">
+          选择要覆盖的字段...
+        </button> -->
+      </div>
+      <!-- <div class="mcmodder-interpolate-container" :class="overwriteSelectorExpanded ? '' : 'collapsed'">
+        <div class="mcmodder-json-overwrite-selector">
+          <CheckboxGroupInput
+            title="要覆盖的字段"
+            :range="itemExportableFields"
+            @successful-change="onChangeOverwritingFields"
+          />
+        </div>
+      </div> -->
+      <div class="mcmodder-interpolate-container" :class="searchResultExpanded ? '' : 'collapsed'">
+        <div class="mcmodder-json-search-result jsonframe-content" @click="onSelectRow">
+          <GenericTable ref="searchResultTableRef" :parent="parent" :column-options="columns" />
+        </div>
+      </div>
     </li>
   </ul>
 </template>
 
 <script setup lang="ts">
-import { ref, shallowRef, watchEffect } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watchEffect } from "vue";
 import { Utils } from "../../Utils";
 import type { Values } from "../../Values";
+import GenericTable from "./table/GenericTable.vue";
+import type { Mcmodder } from "../../Mcmodder.ts";
+import { ItemIDBRepository } from "../../jsonframe/repository/ItemIDBRepository.ts";
+import { ItemGMStorageRepository } from "../../jsonframe/repository/ItemGMStorageRepository.ts";
+import { TableUtils } from "../../table/Table.ts";
+// import CheckboxGroupInput from "./input/CheckboxGroupInput.vue";
 
-const itemExportableFields = {
-  name: "主要名称",
-  registerName: "注册名",
-  englishName: "次要名称",
-  smallIcon: "小图标",
-  largeIcon: "大图标",
-  OredictList: "矿物词典",
-  maxStackSize: "最大叠加",
-  maxDurability: "最大耐久",
-  // metadata: "元数据",
-} as const satisfies Partial<Record<keyof Item, ValueOf<typeof Values.itemEditFields>>>;
-
-const raw = ref("");
-const missingFields = shallowRef<string[]>([]);
-const errorMessage = ref<string | null>(null);
-const error = ref<unknown>(null);
-
-watchEffect(() => {
-  if (!raw.value) return;
-  let parsed: UnpurifiedItem;
-  try {
-    parsed = JSON.parse(raw.value);
-  } catch (e) {
-    if (e instanceof SyntaxError)
-      errorMessage.value = "解析失败，请检查输入的 JSON 语法是否正确...";
-    else errorMessage.value = "试图解析物品导入行时遇到了未知错误...";
-    error.value = e;
-    return;
-  }
-  try {
-    const item = Utils.normalizeExportedItem(parsed);
-
-    const allFields = new Set(Object.keys(itemExportableFields));
-    Object.keys(item).forEach((field) => allFields.delete(field));
-    missingFields.value = [...allFields];
-
+interface Props {
+  parent: Mcmodder;
+  editorData: () => McmodItemEditorData | null;
+  onAutoFill?: (item: Item) => void;
+}
+const props = withDefaults(defineProps<Props>(), {
+  onAutoFill: (item: Item) => {
     const data = Utils.itemToEditorData(item)["item-data"];
 
     $("[data-multi-id=name]").val(data.name ?? "");
@@ -94,6 +93,50 @@ watchEffect(() => {
     $("#item-maxstack").val(data.maxstack ?? "");
     $("#item-regname").val(data.regname ?? "");
     $("#item-metadata").val(data.metadata ?? "");
+  },
+});
+const parent = computed(() => props.parent);
+const editorData = computed(() => props.editorData);
+const onAutoFill = computed(() => props.onAutoFill);
+
+const itemExportableFields = {
+  name: "主要名称",
+  registerName: "注册名",
+  englishName: "次要名称",
+  smallIcon: "小图标",
+  largeIcon: "大图标",
+  OredictList: "矿物词典",
+  maxStackSize: "最大叠加",
+  maxDurability: "最大耐久",
+  // metadata: "元数据",
+} as const satisfies Partial<Record<keyof Item, ValueOf<typeof Values.itemEditFields>>>;
+
+const raw = ref("");
+const missingFields = shallowRef<string[]>([]);
+const errorMessage = ref<string | null>(null);
+const error = ref<unknown>(null);
+
+/** 把原始 JSON 文本解析并填充到当前物品编辑页的表单中 */
+function fillFromRaw(rawText: string) {
+  if (!rawText) return;
+  let parsed: UnpurifiedItem;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch (e) {
+    if (e instanceof SyntaxError)
+      errorMessage.value = "解析失败，请检查输入的 JSON 语法是否正确...";
+    else errorMessage.value = "试图解析物品导入行时遇到了未知错误...";
+    error.value = e;
+    return;
+  }
+  try {
+    const item = Utils.normalizeExportedItem(parsed);
+
+    const allFields = new Set(Object.keys(itemExportableFields));
+    Object.keys(item).forEach((field) => allFields.delete(field));
+    missingFields.value = [...allFields];
+
+    onAutoFill.value(item);
   } catch (e) {
     if (e instanceof TypeError) Utils.commonMsg(e.toString(), false);
     errorMessage.value = String(e);
@@ -102,6 +145,190 @@ watchEffect(() => {
   }
   errorMessage.value = null;
   error.value = null;
+}
+
+watchEffect(() => {
+  fillFromRaw(raw.value);
+});
+
+interface SearchRow extends Item {
+  _primaryKey: number | string;
+}
+
+type ItemRepositoryImpl = ItemIDBRepository | ItemGMStorageRepository;
+
+const configs = computed(() => parent.value.configRepository);
+const searchResultTableRef = useTemplateRef("searchResultTableRef");
+const columns = computed(
+  () =>
+    ({
+      ...TableUtils.itemColumns(configs.value),
+      opts: [
+        "操作",
+        (_, __) => `<a class="mcmodder-json-autofill-selectrow" href="javascript:void(0)">填充</a>`,
+      ],
+    }) satisfies ColumnOptionsInitializer<Item>,
+);
+
+const isSearching = ref(false);
+const searchResultExpanded = ref(false);
+let searchRepository: ItemRepositoryImpl | undefined;
+
+function closeRepository(repository: ItemRepositoryImpl | undefined) {
+  if (repository instanceof ItemIDBRepository) repository.close();
+}
+
+function normalizeMatchText(value: unknown) {
+  if (value === undefined || value === null) return "";
+  return String(value).trim().toLowerCase();
+}
+
+function normalizeMetadata(value: unknown) {
+  if (value === undefined || value === null || value === "") return undefined;
+  const parsed = Number(value);
+  return Number.isNaN(parsed) ? undefined : parsed;
+}
+
+/** 按百科内 ID、注册名/元数据、主要名称、次要名称计算候选条目与当前编辑页的契合度 */
+function evaluateMatchScore(editorData: McmodItemEditorData, candidate: Item) {
+  let score = 0;
+  const targetId = Number(editorData["edit-id"]);
+  const target = editorData["item-data"];
+
+  if (targetId > 0 && Number(candidate.id) === targetId) score += 1000;
+
+  const targetRegname = normalizeMatchText(target.regname);
+  const candidateRegname = normalizeMatchText(candidate.registerName);
+  if (targetRegname && candidateRegname && targetRegname === candidateRegname) {
+    score += 200;
+    const targetMetadata = normalizeMetadata(target.metadata);
+    const candidateMetadata = normalizeMetadata(candidate.metadata);
+    if (targetMetadata === candidateMetadata) score += targetMetadata === undefined ? 10 : 50;
+  }
+
+  const targetName = normalizeMatchText(target.name);
+  if (targetName && normalizeMatchText(candidate.name) === targetName) score += 100;
+
+  const targetEnglishName = normalizeMatchText(target.ename);
+  if (targetEnglishName && normalizeMatchText(candidate.englishName) === targetEnglishName)
+    score += 80;
+
+  return score;
+}
+
+async function onSearchJson() {
+  if (isSearching.value) return;
+  const data = editorData.value();
+  if (data === null) return;
+  const id = Number(data["edit-id"]);
+  const target = data["item-data"];
+  const hasCriteria =
+    id > 0 ||
+    normalizeMatchText(target.regname) !== "" ||
+    normalizeMatchText(target.name) !== "" ||
+    normalizeMatchText(target.ename) !== "";
+  if (!hasCriteria) {
+    Utils.commonMsg("当前编辑页没有可用于匹配的物品信息...", false);
+    return;
+  }
+
+  isSearching.value = true;
+  searchResultExpanded.value = true;
+  const table = searchResultTableRef.value;
+  table?.holdLoading();
+  let repository: ItemRepositoryImpl | undefined;
+  try {
+    const idbEnabled = configs.value.getSettings("itemRepository");
+    repository = idbEnabled ? new ItemIDBRepository() : new ItemGMStorageRepository(configs.value);
+    await repository.init();
+    const filenames = [...new Set(await repository.listFilename())];
+    const fileItems = await Promise.all(
+      filenames.map((filename) => repository!.readSearchText(filename)),
+    );
+    const candidates = fileItems.flat() as SearchRow[];
+    const ranked = candidates
+      .map((item) => ({ item, score: evaluateMatchScore(data, item) }))
+      .filter(({ score }) => score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map(({ item }) => item);
+
+    // 检索面不携带图标（IndexedDB 形态将图标拆表存储），只给命中的结果补回图标用于表格预览
+    const rows =
+      ranked.length && repository instanceof ItemIDBRepository
+        ? ((await repository.readByItems(ranked as IndexedType<Item, number>[])) as SearchRow[])
+        : ranked;
+    table?.setAllData(rows);
+    closeRepository(searchRepository);
+    searchRepository = repository;
+    repository = undefined;
+    if (!ranked.length) {
+      Utils.commonMsg("没有在本地 JSON 中找到匹配当前编辑页的物品资料...", false);
+    }
+  } catch (error) {
+    console.error("[Mcmodder] 在本地 JSON 中查找物品时遇到错误: ", error);
+    Utils.commonMsg(
+      `在本地 JSON 中查找物品时遇到错误... (${error instanceof Error ? error.message : String(error)})`,
+      false,
+    );
+    closeRepository(repository);
+  } finally {
+    isSearching.value = false;
+    table?.releaseLoading();
+  }
+}
+
+async function onSelectRow(ev: MouseEvent) {
+  if (!(ev.target instanceof Element)) return;
+  const trigger = ev.target.closest<HTMLElement>(".mcmodder-json-autofill-selectrow");
+  if (!trigger) return;
+  ev.preventDefault();
+
+  const table = searchResultTableRef.value;
+  if (!table) return;
+  const index = table.getElementIndex(trigger);
+  if (index < 0) return;
+  const row = table.getData(index) as SearchRow | undefined;
+  if (!row) return;
+
+  let item: Item = row;
+  try {
+    if (searchRepository && row._primaryKey !== undefined) {
+      const [fullItem] =
+        searchRepository instanceof ItemIDBRepository
+          ? await searchRepository.readByPrimaryKeys([row._primaryKey as number])
+          : await searchRepository.readByPrimaryKeys([String(row._primaryKey)]);
+      if (fullItem) item = fullItem;
+    }
+  } catch (error) {
+    console.warn("[Mcmodder] 从本地 JSON 读取完整物品数据时遇到错误: ", error);
+    Utils.commonMsg("读取完整物品数据失败，已使用表格中的基础数据填充...", false);
+  }
+
+  // 去掉仓储内部字段，避免把 _primaryKey / _filename 一起写进输入框
+  const serializable = { ...item } as Item & {
+    _primaryKey?: number | string;
+    _filename?: string;
+  };
+  delete serializable._primaryKey;
+  delete serializable._filename;
+  const serialized = JSON.stringify(serializable);
+  if (raw.value === serialized) fillFromRaw(serialized);
+  else raw.value = serialized;
+}
+
+// const overwriteSelectorExpanded = ref(false);
+
+// function toggleOverwriteSelector() {
+//   overwriteSelectorExpanded.value = !overwriteSelectorExpanded.value;
+// }
+
+// function onChangeOverwritingFields() {
+
+// }
+
+onBeforeUnmount(() => {
+  closeRepository(searchRepository);
+  searchRepository = undefined;
 });
 
 defineExpose({
@@ -121,5 +348,9 @@ defineExpose({
 
 .mcmodder-json-autofill p * {
   font-size: inherit !important;
+}
+
+.mcmodder-json-search {
+  padding: 4px;
 }
 </style>

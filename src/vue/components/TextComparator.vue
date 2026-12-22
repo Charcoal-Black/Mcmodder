@@ -28,6 +28,7 @@
           title="对比模式"
           :value="defaultMode"
           :range="modeName"
+          :z-index="zIndex"
           :on-successful-change="onModeChange"
         >
         </DropdownMenuInput>
@@ -68,6 +69,8 @@ interface Props {
   textA: JQuery | string | ShallowRef<JQuery | string>;
   /** 编辑后的正文，取值方式同 {@link Props.textA}。 */
   textB: JQuery | string | ShallowRef<JQuery | string>;
+  /** 对比模式选项弹出框的 z-index */
+  zIndex?: number;
 }
 
 const props = defineProps<Props>();

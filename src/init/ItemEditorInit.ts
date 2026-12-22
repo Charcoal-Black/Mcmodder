@@ -236,9 +236,10 @@ export class ItemEditorInit extends Init {
 
     // JSON 快速手导
     const jsonUploader = $("<div>").insertBefore($(".tab-ul").first());
-    const itemJsonUploader = createApp(ItemJsonAutofill).mount(
-      jsonUploader.get(0),
-    ) as ComponentExposed<typeof ItemJsonAutofill>;
+    const itemJsonUploader = createApp(ItemJsonAutofill, {
+      parent: this.parent,
+      editorData: getEditorData,
+    }).mount(jsonUploader.get(0)) as ComponentExposed<typeof ItemJsonAutofill>;
 
     // 联动
     const params = new URLSearchParams(window.location.search);

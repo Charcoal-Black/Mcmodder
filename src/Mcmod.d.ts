@@ -18,6 +18,19 @@ declare global {
     disableSelection(): JQuery;
     tooltip(option?: any): JQuery;
     webuiPopover(option?: any): JQuery;
+    modal(
+      option?:
+        | "show"
+        | "hide"
+        | "toggle"
+        | "dispose"
+        | {
+            backdrop?: boolean | "static";
+            focus?: boolean;
+            keyboard?: boolean;
+            show?: boolean;
+          },
+    ): JQuery;
     cropper(...option: any[]): JQuery;
     lazyload(...option: any[]): JQuery;
     viewer(...option: any[]): JQuery;
@@ -103,7 +116,7 @@ declare global {
   var comment_container: any;
   var strTableSlotFocus: string;
   var SyntaxHighlighter: any;
-  var getEditorData: (isTest: boolean) => any;
+  var getEditorData: (isTest?: boolean) => any;
   var common_imgview: (obj: JQuery) => void;
   var getCustomSetting: (key: string) => string;
   var setCustomSetting: (key: string, value: string) => void;

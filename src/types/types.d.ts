@@ -329,6 +329,8 @@ interface Settings {
   structureSelected: number;
   preferredDragPos: Record<string, number>;
   preferredGIFViewerRatioLock: boolean;
+  preferredItemEditFormCodeMirror: boolean;
+  preferredItemEditFormTextCompare: boolean;
   preferredStickerPlazaSort: 0 | 1;
   coverGaussianBlurRadiusPercent: number;
 
@@ -635,7 +637,7 @@ interface Item {
   harvestTools?: string;
   /**
    * 最大堆叠（百科旧版也称“最大叠加”，今已更正）
-   * 一些环境下使用别名 `maxStacksSize`，脚本统一使用 `maxStackSize`
+   * 一些环境下使用别名 {@link UnpurifiedItem.maxStacksSize}`，脚本统一使用 `maxStackSize`
    */
   maxStackSize?: number;
   /** 最大耐久 */

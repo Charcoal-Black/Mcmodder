@@ -200,8 +200,12 @@ export class WebFetchUtils {
     return preview;
   }
 
-  /** 按 ID 抓取物品编辑页并解析为 `Item`，未登录或失败返回 undefined */
-  async getDetailedItemByID(id: string | number) {
+  /**
+   * 按 ID 抓取物品编辑页并解析为 `Item`，未登录或失败返回 undefined。
+   *
+   * @param withContent 是否需要保存正文内容
+   */
+  async getDetailedItemByID(id: string | number, withContent?: boolean) {
     if (!this.parent.currentUID) return;
     id = Number(id);
     const resp = await this.createRequest(
@@ -216,7 +220,7 @@ export class WebFetchUtils {
       return;
     }
     const doc = $(resp.responseXML);
-    return Utils.parseItemEditorDocument(doc);
+    return Utils.parseItemEditorDocument(doc, withContent);
   }
 
   /**
