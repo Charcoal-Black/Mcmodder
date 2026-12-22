@@ -24,7 +24,7 @@
 import type { GIFDocument, GIFFrameSlice } from "./GIFParser";
 
 /** {@link writeGIF} 的可选参数 */
-export interface GIFWriteOptions {
+interface GIFWriteOptions {
   /**
    * 输出帧的顺序，元素是**原文件里的帧序号**。
    *

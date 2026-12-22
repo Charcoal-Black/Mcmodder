@@ -1,5 +1,5 @@
 <template>
-  <div v-show="del_num || ins_num" id="mcmodder-text-area" ref="root">
+  <div v-show="del_num || ins_num" ref="root" class="mcmodder-text-area">
     <div class="mcmodder-text-stats">
       <span class="stats-num">
         <span v-show="del_num" class="stats-del">
@@ -36,7 +36,7 @@
         <a v-show="maxPos >= 1" class="next" @click="onNextClick">↓</a>
       </span>
     </div>
-    <div id="mcmodder-text-result" ref="resultFrame">
+    <div ref="resultFrame" class="mcmodder-text-result">
       <template v-for="(data, index) in diff" :key="index">
         <del v-if="data.removed" :data-index="index">{{ data.value }}</del>
         <ins v-else-if="data.added" :data-index="index">{{ data.value }}</ins>
@@ -59,6 +59,7 @@ import {
 } from "vue";
 import { diffChars, diffLines, diffWords } from "diff";
 import DropdownMenuInput from "./input/DropdownMenuInput.vue";
+import { getTextComparatorContent } from "./textComparatorContent";
 
 interface Props {
   /**
@@ -90,29 +91,9 @@ const JsDiff: Record<
   }[]
 > = { diffChars, diffWords, diffLines } as const;
 
-function getRawContent(l: JQuery) {
-  if (l.html() === "-") {
-    // 空内容的占位符
-    return "";
-  }
-  return l
-    .contents()
-    .filter(
-      (_, c) =>
-        !/^[\s\n]*$/.test(c.textContent) &&
-        c.tagName !== "SCRIPT" &&
-        !c.classList.contains("common-text-menu") &&
-        !c.classList.contains("common-tag-ban"),
-    )
-    .toArray()
-    .map((e) => e.textContent)
-    .join("\n");
-}
-
-/** 取出 prop 的实际取值：解包 `Ref`，DOM 节点则解析为纯文本，字符串原样返回 */
 function resolveText(source: JQuery | string | Ref<JQuery | string>) {
   const value = isRef(source) ? source.value : source;
-  return value instanceof Object ? getRawContent(value as JQuery) : (value as string);
+  return value instanceof Object ? getTextComparatorContent(value as JQuery) : (value as string);
 }
 
 const textA = computed(() => resolveText(props.textA));
@@ -137,10 +118,6 @@ watch(defaultMode, (mode) => {
   currentMode.value = mode;
 });
 
-// const currentModeName = computed(() => {
-//   return modeName[modes[currentMode.value]];
-// })
-
 const modes = {
   0: "diffLines",
   1: "diffWords",
@@ -155,7 +132,7 @@ const modeName: Record<keyof typeof modes, string> = {
 
 const diff = computed(() => {
   const mode = currentMode.value;
-  const result = JsDiff[modes[mode]](textA.value, textB.value); // 避免正文对比耗费过长的时间
+  const result = JsDiff[modes[mode]](textA.value, textB.value);
   for (const _i in result) {
     // 移除项前移
     const i = Number(_i);
@@ -226,8 +203,6 @@ function updateNavPos(shouldSelect = false) {
   if (!node) {
     return;
   }
-  // compareResult.value![currentPos.value];
-
   if (shouldSelect) {
     const range = root.value!.ownerDocument.createRange();
     range.setStart(node, 0);

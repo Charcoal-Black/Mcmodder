@@ -32,12 +32,12 @@ const BROWSER_MIN_DELAY_MS = 10;
 const BROWSER_FALLBACK_DELAY_MS = 100;
 
 /** 把文件里的延迟换算成浏览器实际会用的延迟 */
-export function effectiveDelayMs(delayMs: number): number {
+function effectiveDelayMs(delayMs: number): number {
   return delayMs <= BROWSER_MIN_DELAY_MS ? BROWSER_FALLBACK_DELAY_MS : delayMs;
 }
 
 /** 播放器的可调参数 */
-export interface GIFPlayerOptions {
+interface GIFPlayerOptions {
   /** 每一帧的显示时长（毫秒），按帧序 */
   frameTimes: number[];
   /** 循环播放；`false` 时播完停在最后一帧 */

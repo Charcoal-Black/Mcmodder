@@ -38,7 +38,7 @@
 import { makeLoopExtension } from "./GIFWriter";
 
 /** 压平重编码的输入 */
-export interface GIFFlattenOptions {
+interface GIFFlattenOptions {
   /** 画布宽度 */
   width: number;
   /** 画布高度 */
@@ -54,7 +54,7 @@ export interface GIFFlattenOptions {
 }
 
 /** 压平重编码的结果 */
-export interface GIFFlattenResult {
+interface GIFFlattenResult {
   /** 新 GIF 的字节 */
   bytes: Uint8Array;
   /** 是否因为单帧颜色超过 256 色而做了有损量化 */

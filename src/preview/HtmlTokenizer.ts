@@ -19,16 +19,16 @@ interface TokenBase {
   raw: string;
 }
 
-export interface TextToken extends TokenBase {
+interface TextToken extends TokenBase {
   type: "text";
 }
 
-export interface CommentToken extends TokenBase {
+interface CommentToken extends TokenBase {
   type: "comment";
 }
 
 /** `<!DOCTYPE ...>`、`<?xml ...>` 等，清洗阶段直接丢弃 */
-export interface DeclarationToken extends TokenBase {
+interface DeclarationToken extends TokenBase {
   type: "declaration";
 }
 
@@ -144,7 +144,7 @@ export function tokenizeHtml(html: string): HtmlToken[] {
 }
 
 /** 序列化单个属性；布尔属性输出 `name=""`（与服务端一致） */
-export function serializeAttribute(attribute: HtmlAttribute): string {
+function serializeAttribute(attribute: HtmlAttribute): string {
   return attribute.value === null
     ? `${attribute.name}=""`
     : `${attribute.name}="${attribute.value}"`;

@@ -1382,7 +1382,7 @@ pre {
   font-family: var(--mcmodder-font-monospace);
   line-height: 1.3em;
 }
-div#mcmodder-text-result {
+div.mcmodder-text-result {
   font-family: var(--mcmodder-font-monospace);
   display: block;
   border: 1px solid var(--mcmodder-color-primary-transparent1);
@@ -1396,14 +1396,14 @@ div#mcmodder-text-result {
   white-space: pre-wrap;
   overflow: auto;
 }
-#mcmodder-text-result del,
+.mcmodder-text-result del,
 #del_num {
   font-family: var(--mcmodder-font-monospace);
   text-decoration: none;
   color: var(--mcmodder-color-pre-del);
   background-color: #f333;
 }
-#mcmodder-text-result ins,
+.mcmodder-text-result ins,
 #ins_num {
   font-family: var(--mcmodder-font-monospace);
   color: var(--mcmodder-color-pre-ins);
@@ -1575,7 +1575,7 @@ div#mcmodder-text-result {
 .item-text > .item-info-table,
 .class-excount:not(.mcmodder-disable-modern),
 .common-text-menu,
-#mcmodder-text-result,
+.mcmodder-text-result,
 .mcmodder-golden-alert,
 .mcmodder-gui-alert,
 .mcmodder-changelog,
@@ -1807,7 +1807,7 @@ body .top-main .pulldown .arrow {
    一并压掉，右缘才能与统计条对齐。 */
 /* 统计条是结果区之外的控制条：不参与收缩。
    否则容器高度不足时它会被压扁，出现竖向滚动条、文字被裁切。 */
-#mcmodder-text-area .mcmodder-text-stats {
+.mcmodder-text-area .mcmodder-text-stats {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -1816,19 +1816,19 @@ body .top-main .pulldown .arrow {
   overflow-x: auto;
   overflow-y: hidden;
 }
-#mcmodder-text-area .mcmodder-text-stats .stats-num {
+.mcmodder-text-area .mcmodder-text-stats .stats-num {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   padding: 4px;
 }
-#mcmodder-text-area .mcmodder-text-stats .stats-num > span {
+.mcmodder-text-area .mcmodder-text-stats .stats-num > span {
   font-size: 14px;
   background-color: var(--mcmodder-color-background);
   margin-right: 0.5em;
   text-wrap: nowrap;
 }
-#mcmodder-text-area .mcmodder-text-stats .stats-opt {
+.mcmodder-text-area .mcmodder-text-stats .stats-opt {
   margin-left: auto;
   margin-right: 0;
   display: flex;
@@ -1841,7 +1841,7 @@ body .top-main .pulldown .arrow {
   box-shadow: none;
   border-radius: 0;
 }
-#mcmodder-text-area .mcmodder-text-stats .stats-opt > * {
+.mcmodder-text-area .mcmodder-text-stats .stats-opt > * {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1853,31 +1853,31 @@ body .top-main .pulldown .arrow {
   text-align: center;
   color: var(--mcmodder-color-text);
 }
-#mcmodder-text-area .mcmodder-text-stats .stats-opt > .stats-opt-nav {
+.mcmodder-text-area .mcmodder-text-stats .stats-opt > .stats-opt-nav {
   min-width: 4.5em;
   font-variant-numeric: tabular-nums;
   color: var(--mcmodder-color-text-dark1);
 }
-#mcmodder-text-area .mcmodder-text-stats .stats-opt > a {
+.mcmodder-text-area .mcmodder-text-stats .stats-opt > a {
   -webkit-user-select: none;
   user-select: none;
   cursor: var(--mcmodder-cursor-hand);
 }
-#mcmodder-text-area .mcmodder-text-stats .stats-opt > a:hover {
+.mcmodder-text-area .mcmodder-text-stats .stats-opt > a:hover {
   background-color: var(--mcmodder-color-background-dark1);
 }
-#mcmodder-text-area .mcmodder-text-stats .stats-opt > a.prev,
-#mcmodder-text-area .mcmodder-text-stats .stats-opt > a.next {
+.mcmodder-text-area .mcmodder-text-stats .stats-opt > a.prev,
+.mcmodder-text-area .mcmodder-text-stats .stats-opt > a.next {
   width: 24px;
   padding: 0;
 }
-#mcmodder-text-area .mcmodder-text-stats .stats-opt > .mcmodder-dropdown-container {
+.mcmodder-text-area .mcmodder-text-stats .stats-opt > .mcmodder-dropdown-container {
   display: flex;
   align-items: center;
   margin: 0;
   padding: 0;
 }
-#mcmodder-text-area
+.mcmodder-text-area
   .mcmodder-text-stats
   .stats-opt
   > .mcmodder-dropdown-container
@@ -1889,6 +1889,68 @@ body .top-main .pulldown .arrow {
   box-sizing: border-box;
   font-size: 14px;
   line-height: 1;
+}
+.mcmodder-multicompare-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+.mcmodder-multicompare-frame:empty {
+  display: none;
+}
+.mcmodder-multicompare-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mcmodder-color-text-dark1);
+  font-size: 14px;
+}
+.mcmodder-multicompare-item {
+  border: 1px solid var(--mcmodder-color-primary-transparent1);
+  border-radius: var(--mcmodder-width-radius);
+  padding: 8px;
+  background-color: var(--mcmodder-color-background-transparent);
+}
+.mcmodder-multicompare-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.mcmodder-multicompare-index {
+  font-weight: 600;
+  color: var(--mcmodder-color-primary);
+}
+.mcmodder-multicompare-time {
+  color: var(--mcmodder-color-text-dark1);
+}
+.mcmodder-multicompare-link {
+  margin-left: auto;
+}
+.mcmodder-multicompare-desc {
+  margin: 4px 0;
+  color: var(--mcmodder-color-text-dark1);
+}
+.mcmodder-multicompare-table-wrap {
+  overflow-x: auto;
+  margin: 4px 0;
+}
+.mcmodder-multicompare-table-wrap .difference-table {
+  min-width: 100%;
+  margin: 0;
+}
+.mcmodder-multicompare-text {
+  margin-top: 4px;
+}
+.mcmodder-multicompare-error {
+  margin-top: 4px;
+  color: var(--mcmodder-color-pre-del);
+}
+.mcmodder-multicompare-empty {
+  margin-top: 4px;
+  color: var(--mcmodder-color-text-dark1);
 }
 .mcmodder-scroll-indicator-horizontal {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);

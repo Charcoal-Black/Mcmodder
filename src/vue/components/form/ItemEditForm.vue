@@ -477,7 +477,7 @@ defineExpose({
   text-align: center;
 }
 
-.mcmodder-quick-edit .mcmodder-quick-edit-compare #mcmodder-text-area {
+.mcmodder-quick-edit .mcmodder-quick-edit-compare .mcmodder-text-area {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -486,7 +486,7 @@ defineExpose({
   overflow: hidden;
 }
 
-.mcmodder-quick-edit .mcmodder-quick-edit-compare #mcmodder-text-result {
+.mcmodder-quick-edit .mcmodder-quick-edit-compare .mcmodder-text-result {
   flex: 1 1 auto;
   min-height: 0;
   max-height: none;

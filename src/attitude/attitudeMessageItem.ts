@@ -10,7 +10,7 @@ const DEFAULT_AVATAR =
   );
 
 /** 没有可克隆的原生条目时的表态消息模板（与站内原生表态条目同构） */
-export const FALLBACK_MESSAGE_ITEM = `
+const FALLBACK_MESSAGE_ITEM = `
   <li>
     <span class="avatar">
       <a href="javascript:void(0);" target="_blank"><img alt="" src="${DEFAULT_AVATAR}"></a>

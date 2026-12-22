@@ -13,7 +13,7 @@ import { BackgroundRepository } from "./BackgroundRepository";
  * - `3` 洗牌轮完重洗：一轮内每张只出一次，轮完重新洗牌
  * - `4` 每天固定：一天之内固定一张，跨天换一张且与前一天不同
  */
-export type BackgroundRotateMode = 0 | 1 | 2 | 3 | 4;
+type BackgroundRotateMode = 0 | 1 | 2 | 3 | 4;
 
 /**
  * 背景图池：缓存两个 slot（白天 / 夜间）的图片，并负责「这一页该用哪张」的决策。

@@ -115,8 +115,6 @@ export default defineConfig([
       "src/init/center/CenterHomeInit.ts", // 依旧 ECharts
       "src/ueditor/AdvancedUEditor.ts", // UEditor
       "src/ueditor/UEditor.ts", // 依旧 UEditor
-      "src/vue/mount.ts", // Vue
-      "src/vue/composables/useConfig.ts", // 依旧 Vue
       "src/config/ConfigRepository.ts", // TS 自身限制，难以避免 any
     ],
     rules: {

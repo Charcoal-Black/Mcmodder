@@ -20,7 +20,7 @@ const COMMENT_SNIPPET_KEY = "mcmodderCommentSnippets_v5";
 const COMMENT_SNIPPET_LIMIT = 300;
 
 /** 一条短评素材：正文 +（可选的）真实楼层号 */
-export interface CommentSnippet {
+interface CommentSnippet {
   text: string;
   /** 消息里给出的楼层号，如「（11474楼）」→ 11474；没有则为 undefined */
   floor?: number;

@@ -1,7 +1,7 @@
 import { decodeFrameIndices, type GIFFrameSlice, type GIFDocument } from "./GIFParser";
 
 /** 一帧合成后的画面 */
-export interface GIFCompositedFrame {
+interface GIFCompositedFrame {
   /** 整幅画面的 RGBA 数据，长度为 `width * height * 4` */
   rgba: Uint8ClampedArray<ArrayBuffer>;
 }

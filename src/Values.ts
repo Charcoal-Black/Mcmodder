@@ -200,10 +200,6 @@ export class Values {
       iconStyleSample: "https://i.mcmod.cn/editor/upload/20210506/1620236406_2_BaUm.png",
       emptyItemIcon32x: "https://i.mcmod.cn/item/icon/32x32/0.png",
       emptyItemIcon128x: "https://i.mcmod.cn/item/icon/128x128/0.png",
-      level: {
-        levelup: "/static/public/sound/task/levelup.ogg",
-        challengeComplete: "/static/public/sound/task/challenge_complete.ogg",
-      },
     },
     js: {
       markdownit: "https://cdnjs.cloudflare.com/ajax/libs/markdown-it/11.0.1/markdown-it.min.js",
@@ -1709,7 +1705,7 @@ export class Values {
     { guiID: "minecraft:smoking", mcmodID: 923 },
     { guiID: "minecraft:campfire_smoking", mcmodID: 1083 },
     { guiID: "minecraft:stonecutting", mcmodID: 421 },
-    { guiID: "minecraft:smithing", mcmodID: 1222 }, // TODO 1.19- 使用 ID=404 的 GUI
+    { guiID: "minecraft:smithing", mcmodID: 1222 }, // 已知限制：1.19 之前的版本应使用 ID=404 的 GUI
     { guiID: "minecraft:brewing", mcmodID: 282 },
   ];
 

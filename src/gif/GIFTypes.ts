@@ -16,10 +16,10 @@
  * 绝大多数动图用的是 `1`，但 `2` / `3` 会让「按帧解码」这件事必须逐帧合成，
  * 不能只取某一帧的原始数据当整幅画面用。
  */
-export type GIFDisposal = 0 | 1 | 2 | 3;
+type GIFDisposal = 0 | 1 | 2 | 3;
 
 /** 单帧的结构信息（不含像素） */
-export interface GIFFrameInfo {
+interface GIFFrameInfo {
   /** 帧在动图中的序号，从 0 开始 */
   index: number;
   /** 该帧在画布上的左上角横坐标 */

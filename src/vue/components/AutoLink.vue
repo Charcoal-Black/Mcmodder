@@ -447,7 +447,7 @@ function parseOnlineSearchItemResult(
   if (!(img && link)) return;
 
   const dataType = link.dataset.type;
-  if (dataType !== "item") return; // TODO: 支持其他类型的搜索结果
+  if (dataType !== "item") return;
 
   const id = Number(link.dataset.id);
   const name = link.dataset.textHalf || "";

@@ -996,8 +996,6 @@ export class Mcmodder {
         subtree: true,
       });
 
-    // TODO: 取消锁定导航栏
-
     if (this.isV4 /* && this.configRepository.getSettings("mcmodderUI") */) {
       window.addEventListener(
         "scroll",

@@ -3,7 +3,7 @@ import { Values } from "../Values";
 
 const REGIONAL_INDICATOR_A = 0x1f1e6;
 
-export type AttitudeLetterEmoji = CustomEmoji & { type: string };
+type AttitudeLetterEmoji = CustomEmoji & { type: string };
 
 /** 字母表（A–Z）：连续点选拼词用 */
 export const attitudeLetters: AttitudeLetterEmoji[] = Array.from({ length: 26 }, (_, index) => {

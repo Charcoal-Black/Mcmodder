@@ -5,7 +5,7 @@ import type { GIFParseOptions, GIFParseResult } from "./GIFTypes";
 import { writeGIF } from "./GIFWriter";
 
 /** 一次编辑的结果 */
-export interface GIFEditResult {
+interface GIFEditResult {
   /** 编辑后的 GIF 字节 */
   bytes: Uint8Array;
   /**
@@ -38,7 +38,7 @@ export interface GIFResizeResult {
 }
 
 /** 一次帧过渡的结果 */
-export interface GIFTweenResult {
+interface GIFTweenResult {
   /** 按顺序排好的过渡帧，长度就是要生成的数量；每项都是整幅画面 */
   frames: Uint8ClampedArray<ArrayBuffer>[];
   /**

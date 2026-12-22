@@ -60,7 +60,7 @@ export interface GIFFrameSlice {
 }
 
 /** NETSCAPE2.0 循环扩展块在文件里的位置 */
-export interface GIFLoopExtension {
+interface GIFLoopExtension {
   /** 块起点：引导符 `0x21` 所在的位置 */
   start: number;
   /** 块终点：终止符之后的第一个字节（不包含在块内） */
@@ -401,7 +401,7 @@ export function lzwDecode(minCodeSize: number, data: Uint8Array, pixelCount: num
  * 交错帧的行按「前 8 行、隔 8 行、前 4 行隔 4 行、前 2 行隔 2 行」四轮写入，
  * 这里按同样的顺序还原。
  */
-export function deinterlace(pixels: Uint8Array, width: number): Uint8Array {
+function deinterlace(pixels: Uint8Array, width: number): Uint8Array {
   const rows = Math.floor(pixels.length / width);
   const out = new Uint8Array(pixels.length);
   const offsets = [0, 4, 2, 1];

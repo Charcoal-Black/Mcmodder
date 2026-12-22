@@ -348,7 +348,7 @@ export const settings = [
             id: "multiDiffCompare",
             title: "改动列表批量对比",
             description:
-              "(WIP) 在改动列表页中分别选取起始项和终止项，即可一键获取并展示在此期间的所有改动详情。",
+              "在改动列表页中分别选取起始项和终止项，即可一键获取并展示在此期间的所有改动详情（单次最多 50 次改动）。",
             type: "checkbox",
           },
           {

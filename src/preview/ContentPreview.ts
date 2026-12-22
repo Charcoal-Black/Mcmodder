@@ -28,7 +28,7 @@ import {
   type McIconPair,
 } from "./McIcon";
 
-export interface ContentPreviewOptions {
+interface ContentPreviewOptions {
   /** 图片 `alt` 前缀，如资料页传入资料名；默认「正文预览」 */
   imageName?: string;
   /** 图片序号起始值，默认 1 */
@@ -39,7 +39,7 @@ export interface ContentPreviewOptions {
   appendScripts?: boolean;
 }
 
-export interface ContentPreviewLink {
+interface ContentPreviewLink {
   /** 触发点 `<a>` 的 id（含 `link_` 前缀） */
   id: string;
   /** 解码后的外链地址（弹层里 `<strong>` 显示的文本） */
@@ -48,7 +48,7 @@ export interface ContentPreviewLink {
   base64: string;
 }
 
-export interface ContentPreviewResult {
+interface ContentPreviewResult {
   html: string;
   links: ContentPreviewLink[];
 }

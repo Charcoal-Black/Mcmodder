@@ -35,9 +35,9 @@ const CP1252_CHAR_TO_BYTE: Record<string, number> = {
 };
 
 /** 用户与当前账号的关系，按优先级从高到低 */
-export type UserRelation = "my" | "fav" | "recent" | "normal";
+type UserRelation = "my" | "fav" | "recent" | "normal";
 
-export interface UserPriorityInput {
+interface UserPriorityInput {
   currentUID: number;
   myProfiles: number[];
   userFavList: number[];
@@ -329,12 +329,6 @@ export class Utils {
     return JSON.parse(JSON.stringify(obj));
   }
 
-  /** 复杂深拷贝（当前实现同 `simpleDeepCopy`，TODO 待完善） */
-  static complexDeepCopy<T>(obj: T) {
-    // TODO ...
-    return Utils.simpleDeepCopy(obj);
-  }
-
   /** 就地删除对象中值为 `undefined` 的属性 */
   static deleteUndefinedProperties(obj: object) {
     Utils.getKeys(obj).forEach((key) => {
@@ -459,19 +453,6 @@ export class Utils {
   /** 当前用户组是否可以进入模组区审核（包括审核助理） */
   static hasVerifyAccess(permission: Permission) {
     return this.hasAdminAccess(permission);
-  }
-
-  /** 当前用户组是否可以进入文件管理后台 */
-  static hasModfileDLAccess(permission: Permission) {
-    return permission === "developer" || permission === "manager" || permission === "admin";
-  }
-
-  /** 播放提示音（默认升级音效） */
-  static playsound(url = Values.assets.mcmod.level.levelup) {
-    const task_audio = document.createElement("audio");
-    task_audio.setAttribute("muted", "muted");
-    task_audio.setAttribute("src", url);
-    task_audio.play();
   }
 
   /** 将形如 `rgb(r,g,b)` 的字符串转换为 `#rrggbb` */
@@ -653,18 +634,6 @@ export class Utils {
     return { name, englishName };
   }
 
-  /** 下载图片 URL 并转为 Base64 DataURL，失败返回 null */
-  static async imageURL2base64(url: string) {
-    try {
-      const response = await fetch(url);
-      const blob = await response.blob();
-      return Utils.blob2Base64(blob);
-    } catch (error) {
-      console.error("Error converting image to Base64: ", error);
-      return null;
-    }
-  }
-
   /** 将 Blob 读取为 Base64 DataURL 字符串 */
   static async blob2Base64(blob: Blob) {
     return new Promise<string>((resolve, reject) => {
@@ -689,16 +658,6 @@ export class Utils {
       bytes[i] = binaryString.charCodeAt(i);
     }
     return new Blob([bytes], { type: mimeType });
-  }
-
-  /** 将 Blob 读取为文本 */
-  static blobToText(blob: Blob) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsText(blob);
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-    });
   }
 
   /**
@@ -831,11 +790,6 @@ export class Utils {
   /** 生成物品资料页 URL */
   static getItemURL(id: number) {
     return `${Values.hostname}/item/${id}.html`;
-  }
-
-  /** 生成物品资料编辑页 URL */
-  static getItemEditURL(id: number) {
-    return `${Values.hostname}/item/edit/${id}/`;
   }
 
   /** 生成物品类型列表页 URL */
@@ -1539,38 +1493,6 @@ export class Utils {
     if (id) style.attr("id", id);
   }
 
-  /** 按 `href` 或内联 `content` 加载样式表，返回加载完成/失败的 Promise，可用 `id` 去重。 */
-  static loadStyle(options: {
-    /** 挂载 `<link>` 的宿主元素。 */
-    loc: HTMLElement;
-    /** 内联 CSS 内容（与 `href` 二选一）。 */
-    content?: string | null;
-    /** 外部样式表地址（与 `content` 二选一）。 */
-    href?: string | null;
-    /** 样式类型（默认 `"text/css"`）。 */
-    type?: string | null;
-    /** 标签 id；若目标文档中已存在该 id 则直接 resolve。 */
-    id?: string;
-  }) {
-    const { loc, content, href, type, id } = options;
-    if (id && loc.ownerDocument.getElementById(id)) {
-      return new Promise<void>((resolve) => {
-        resolve();
-      });
-    }
-    return new Promise<void>((resolve, reject) => {
-      const link = document.createElement("link");
-      link.type = type ? type : "text/css";
-      link.rel = "stylesheet";
-      if (id) link.id = id;
-      if (href) link.href = href;
-      if (content) link.innerHTML = content;
-      link.onload = () => resolve();
-      link.onerror = () => reject();
-      loc.appendChild(link);
-    });
-  }
-
   /** 向指定位置注入 `<script>`（内联 `content` 或外部 `src`），不等待加载结果。 */
   static addScript(options: {
     /** 挂载 `<script>` 的宿主元素。 */
@@ -1792,29 +1714,6 @@ export class Utils {
 
     return res.prop("outerHTML");
   };
-
-  /** 将字符串中的 `\uXXXX` 转义序列还原为对应字符 */
-  static unicode2Character(s: string) {
-    let chineseStr = "";
-    const l = s.length;
-    for (let i = 0; i < l;) {
-      const unicode = s.slice(i, 6);
-      if (unicode.slice(0, 2) === "\\u") {
-        chineseStr += String.fromCharCode(parseInt(unicode.slice(2), 16));
-        i += 6;
-      } else {
-        chineseStr += unicode.charAt(0);
-        i += 1;
-      }
-    }
-    return chineseStr;
-  }
-
-  /** 将 `YYYY-MM-DD HH:MM:SS` 格式字符串解析为本地时间戳 */
-  static customDateStringToTimestamp(str: string) {
-    const [year, month, day, hour, minute, second] = str.split(/[- :]/).map(Number);
-    return new Date(year, month - 1, day, hour, minute, second).getTime();
-  }
 
   /**
    * 站点显示的时间不带时区，固定按 UTC+8 解析，避免脚本在其它时区运行时倒计时整体偏移。
@@ -2417,8 +2316,4 @@ export class Utils {
       },
     } as GmXmlhttpRequestOption<"text", unknown>;
   }
-
-  // static parseClassEditorDocument(_$doc: JQuery = $(document)) {
-  // TODO ...
-  // }
 }
