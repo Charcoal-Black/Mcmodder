@@ -1,4 +1,4 @@
-/* ===== prefers-reduced-motion：减弱动态效果 =====
+/* prefers-reduced-motion：减弱动态效果
  *
  * 用户在系统层开启「减弱动态效果」时，把脚本自身引入的循环动画与过渡全部收敛掉：
  * - 循环 / 趣味性动画（渐变流光、加载圆点缩放、头像抖动、愚人节旋转等）直接停掉；
@@ -10,7 +10,7 @@
  */
 
 @media (prefers-reduced-motion: reduce) {
-  /* ---- 循环装饰动画：直接停掉 ---- */
+  /* 循环装饰动画：直接停掉 */
 
   /* 渐变流光描边（自定义下拉框、搜索框）：动画只负责主色/强调色交替，停掉后固定为主色 */
   .common-select,
@@ -62,7 +62,7 @@
     animation: none !important;
   }
 
-  /* ---- 过渡：改为瞬时完成 ---- */
+  /* 过渡：改为瞬时完成 */
 
   /* 首页新闻区按钮 */
   .news_block .left .text #random_refresh,

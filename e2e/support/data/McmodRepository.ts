@@ -235,7 +235,7 @@ export class McmodRepository {
     return McmodRepository.data;
   }
 
-  // ---------------------------------------------------------------- 作者
+  // 作者
 
   static findAuthor(id: number): McmodAuthor | undefined {
     return McmodRepository.data.authors[id];
@@ -246,7 +246,7 @@ export class McmodRepository {
     return requireRecord("authors", McmodRepository.data.authors, id);
   }
 
-  // ---------------------------------------------------------------- 模组
+  // 模组
 
   static findClass(id: number): McmodClass | undefined {
     return McmodRepository.data.classes[id];
@@ -292,13 +292,13 @@ export class McmodRepository {
     );
   }
 
-  // ---------------------------------------------------------------- 模组日志
+  // 模组日志
 
   static getVersion(id: number): McmodVersion {
     return requireRecord("versions", McmodRepository.data.versions, id);
   }
 
-  // ---------------------------------------------------------------- 物品资料
+  // 物品资料
 
   static findItem(id: number): McmodItem | undefined {
     return McmodRepository.data.items[id];
@@ -327,7 +327,7 @@ export class McmodRepository {
     return [...(McmodRepository.indexes.itemsByGeneral.get(id) ?? [])];
   }
 
-  // ---------------------------------------------------------------- 合成表
+  // 合成表
 
   static findTab(id: number): McmodTab | undefined {
     return McmodRepository.data.tabs[id];
@@ -348,13 +348,13 @@ export class McmodRepository {
     return requireRecord("guis", McmodRepository.data.guis, id);
   }
 
-  // ---------------------------------------------------------------- 教程
+  // 教程
 
   static getPost(id: number): McmodPost {
     return requireRecord("posts", McmodRepository.data.posts, id);
   }
 
-  // ---------------------------------------------------------------- 待审项
+  // 待审项
 
   static findVerification(id: number): McmodVerification | undefined {
     return McmodRepository.data.verifications[id];
@@ -428,7 +428,7 @@ export class McmodRepository {
     return McmodRepository.getVerificationStats().map((stats) => stats.user);
   }
 
-  // ---------------------------------------------------------------- 用户
+  // 用户
 
   static findUser(uid: number): User | undefined {
     return McmodRepository.data.users[uid];

@@ -146,7 +146,7 @@ import type { TableProps } from "../../../types/props";
 
 const props = defineProps<TableProps<T>>();
 
-// === 基础状态 === //
+// 基础状态
 /** 数据主体：`TableRowData<T>[]`，用 `shallowRef` 包裹。每行 `content` 为原数据、`selected` 为选中标记、`edited` 为尚未保存的单元格改动 */
 const currentData = shallowRef<TableRowData<T>[]>([]);
 /** 是否处于加载中：控制加载遮罩的显示与淡入淡出（由 `showLoading`/`completeLoading` 驱动） */
@@ -167,7 +167,7 @@ const loadingProgress = useTemplateRef("progressBar");
 /** 编辑态输入控件容器（双击单元格后在此渲染输入框） */
 const inputContainer = useTemplateRef("inputContainer");
 
-// === 虚拟滚动 === //
+// 虚拟滚动
 
 /** 表格体 `<tbody>`：作为虚拟滚动的内容容器（页面滚动模式），只渲染可视行 */
 const tbody = useTemplateRef<HTMLTableSectionElement>("tbody");
@@ -217,7 +217,7 @@ const {
 /** 容器尺寸变化监听（显示/隐藏、数据增减、折叠展开等）→ 通知虚拟滚动重算可视区 */
 let resizeObserver: ResizeObserver | undefined;
 
-// === EDITABLE TABLE === //
+// EDITABLE TABLE
 
 /** 右键菜单条目（按注册顺序；右键时由控制器动态读取） */
 const contextMenuItems: ContextMenuItemOption[] = [];
@@ -265,8 +265,6 @@ const history: Command<T>[] = [];
 let historyStage = 0;
 /** 剪贴板：复制行时暂存的深拷贝数据（粘贴时整体插入） */
 let clipboard: TableDataList<T> = [];
-
-// ====================== //
 
 // 列配置初始化：把 props.columnOptions 里每列初始化器归一化为 `ColumnOption`（表头名 + 可选展示规则）。
 // 注意：这里的键是「展示列」名，通常与数据字段同名，但也可以在 displayRule 里综合多个字段展示。
@@ -369,7 +367,7 @@ function gotoHandler(e: Event) {
   }
 }
 
-// === 虚拟滚动辅助 === //
+// 虚拟滚动辅助
 
 /** 取表格体 `<tbody>` 的原生 DOM 节点 */
 function getTbody() {
@@ -669,7 +667,7 @@ function switchDisplayState() {
   else hide();
 }
 
-// === EDITABLE TABLE === //
+// EDITABLE TABLE
 
 /**
  * 编辑配置的归一化 watch（immediate）：监听 `editConfigsInitializer`，把每字段的

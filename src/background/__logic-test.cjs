@@ -119,7 +119,7 @@ function check(name, fn) {
   }
 }
 
-// ── 模式 0：随机避重 ──
+// 模式 0：随机避重
 check("随机避重：连续两次不会相同", () => {
   store.clear();
   const pool = makePool(3);
@@ -136,7 +136,7 @@ check("随机避重：单图池返回 0 且不报错", () => {
   assert.strictEqual(nextRandom(makePool(1)), 0);
 });
 
-// ── 模式 1：完全随机 ──
+// 模式 1：完全随机
 check("完全随机：允许连续重复（300 次至少出现一次重复）", () => {
   store.clear();
   const pool = makePool(2);
@@ -164,7 +164,7 @@ check("完全随机：权重 10 的图占比明显更高", () => {
   );
 });
 
-// ── 模式 2：顺序 ──
+// 模式 2：顺序
 check("顺序循环：严格按 0,1,2,0,1,2... 走", () => {
   store.clear();
   const pool = makePool(3);
@@ -172,7 +172,7 @@ check("顺序循环：严格按 0,1,2,0,1,2... 走", () => {
   assert.deepStrictEqual(seq, [0, 1, 2, 0, 1, 2, 0, 1, 2]);
 });
 
-// ── 模式 3：洗牌袋 ──
+// 模式 3：洗牌袋
 check("洗牌：连续 N 次内每张恰好出现一次（N = 池大小）", () => {
   store.clear();
   const pool = makePool(5);
@@ -202,7 +202,7 @@ check("洗牌：一轮结束后的第一张不受上一轮末张影响（不复�
   assert.strictEqual(new Set(secondRound).size, 3, "第二轮出现重复");
 });
 
-// ── 模式 4：每天固定 ──
+// 模式 4：每天固定
 check("每天固定：同一天多次调用返回同一张", () => {
   store.clear();
   const pool = makePool(5);
@@ -222,7 +222,7 @@ check("每天固定：跨天会换图且不与前一天相同", () => {
   assert.notStrictEqual(pool[index].id, pool[0].id, "跨天抽到了前一天那张");
 });
 
-// ── 边界：池变化后状态仍有效 ──
+// 边界：池变化后状态仍有效
 check("顺序：池缩小后游标取模不越界", () => {
   store.clear();
   const big = makePool(10);

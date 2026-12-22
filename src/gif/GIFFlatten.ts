@@ -214,7 +214,6 @@ function assembleGIF(options: WriteOptions): Uint8Array {
   return concat(chunks);
 }
 
-// ─────────────────────────────────────────────────────────────
 // 调色板
 
 /** 一条颜色会占用的槽位数：透明色要多占一个 */
@@ -340,7 +339,6 @@ function channelOf(entry: ColorEntry, channel: 0 | 1 | 2): number {
   return channel === 0 ? entry.r : channel === 1 ? entry.g : entry.b;
 }
 
-// ─────────────────────────────────────────────────────────────
 // 像素与颜色
 
 function hasTransparentPixel(rgba: Uint8ClampedArray): boolean {
@@ -383,7 +381,6 @@ function unpackColor(packed: number): number[] {
   return [(packed >> 16) & 0xff, (packed >> 8) & 0xff, packed & 0xff];
 }
 
-// ─────────────────────────────────────────────────────────────
 // LZW
 
 /**
@@ -464,7 +461,6 @@ function lzwEncode(minCodeSize: number, indices: Uint8Array): Uint8Array {
   return Uint8Array.from(out);
 }
 
-// ─────────────────────────────────────────────────────────────
 // 字节工具
 
 function tableBitsOf(colorCount: number): number {

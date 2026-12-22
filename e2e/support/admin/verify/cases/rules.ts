@@ -45,9 +45,7 @@ function only(level: RuleLevel, message: string): VerifyCheckResult {
   return result;
 }
 
-// ---------------------------------------------------------------------------
 // 构造基线的副本
-// ---------------------------------------------------------------------------
 
 /** 去掉若干字段（用于「整行缺失」，与字段值为空串不同） */
 function without<T extends object, K extends keyof T>(value: T, ...keys: K[]): Omit<T, K> {
@@ -88,9 +86,7 @@ function tabCase(id: number, edit: McmodTabEditorInnerData): Edition {
   return { ...tabBaseline, id, edit };
 }
 
-// ---------------------------------------------------------------------------
 // 用例
-// ---------------------------------------------------------------------------
 
 export const ruleCases: RuleCase[] = [
   // 模组：名称

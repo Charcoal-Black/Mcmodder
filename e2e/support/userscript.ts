@@ -213,7 +213,7 @@ function buildInjectedScript(
   if (window.__mcmodderE2E) return;
   const e2e = (window.__mcmodderE2E = { menuCommands: Object.create(null), openedTabs: [] });
 
-  /* ---------------- GM 存储 ---------------- */
+  /* GM 存储 */
   /*
    * 内存 Map 为准，JSON 镜像进 localStorage：同 context 的多标签页天然共享，
    * 且 localStorage 会被 Playwright 的 storageState 一并保存，登录态 + 脚本数据可复用。
@@ -267,7 +267,7 @@ function buildInjectedScript(
     return () => window.removeEventListener("storage", listener);
   };
 
-  /* ---------------- 其余 GM API ---------------- */
+  /* 其余 GM API */
   window.GM_info = ${gmInfo};
   window.GM_registerMenuCommand = (name, callback) => {
     e2e.menuCommands[name] = callback;
@@ -295,7 +295,7 @@ function buildInjectedScript(
     },
   };
 
-  /* ---------------- GM_xmlhttpRequest ---------------- */
+  /* GM_xmlhttpRequest */
   const aborted = new Set();
   let sequence = 0;
   const toEvent = (options, payload) => ({
@@ -388,7 +388,7 @@ function buildInjectedScript(
     };
   };
 
-  /* ---------------- GM_cookie ---------------- */
+  /* GM_cookie */
   const cookieCall = (action, details, callback) => {
     const done = typeof callback === "function" ? callback : () => {};
     if (typeof window.__mcmodderE2E_cookie !== "function") {
@@ -406,7 +406,7 @@ function buildInjectedScript(
     delete: (details, callback) => cookieCall("delete", details, callback),
   };
 
-  /* ---------------- 脚本体 ---------------- */
+  /* 脚本体 */
   /*
    * 时机问题：\`addInitScript\` 的求值时刻早于 Tampermonkey 的 document-start —— 此时
    * \`document.documentElement\` 还是 null，产物顶部的 importCSS 会因

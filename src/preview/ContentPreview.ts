@@ -131,9 +131,7 @@ interface PreviewState {
   links: ContentPreviewLink[];
 }
 
-// ---------------------------------------------------------------------------
 // 1) HTML 白名单净化
-// ---------------------------------------------------------------------------
 
 function findMatchingClose(tokens: readonly HtmlToken[], openIndex: number, name: string): number {
   let depth = 0;
@@ -310,9 +308,7 @@ function sanitizeHtml(html: string): string {
   return output.join("");
 }
 
-// ---------------------------------------------------------------------------
 // 2) 伪标签与 `[icon:]`
-// ---------------------------------------------------------------------------
 
 /** 标签名 → 原文区间；用于避免在标签/注释内部做伪标签替换 */
 function nonTextRanges(html: string): Array<[number, number]> {
@@ -416,9 +412,7 @@ function renderHeading(level: string, body: string): string {
   return `<span class="common-text-title common-text-title-${level}">${body}</span>`;
 }
 
-// ---------------------------------------------------------------------------
 // 3) <a> / <img>
-// ---------------------------------------------------------------------------
 
 /** HTML 实体还原（ENT_NOQUOTES）：属性值与外链 URL 共用 */
 function decodeEntities(value: string): string {
@@ -529,9 +523,7 @@ function transformLinksAndImages(html: string, state: PreviewState): string {
   return output.join("");
 }
 
-// ---------------------------------------------------------------------------
 // 4) 文末空段裁剪
-// ---------------------------------------------------------------------------
 
 function findMatchingOpen(tokens: readonly HtmlToken[], closeIndex: number, name: string): number {
   let depth = 0;
@@ -606,9 +598,7 @@ function trimTrailingEmptyNodes(html: string): string {
   return result;
 }
 
-// ---------------------------------------------------------------------------
 // 5) 外链弹层脚本
-// ---------------------------------------------------------------------------
 
 function buildPopoverScript(link: ContentPreviewLink): string {
   const content =
@@ -625,9 +615,7 @@ function buildPopoverScript(link: ContentPreviewLink): string {
   );
 }
 
-// ---------------------------------------------------------------------------
 // 入口
-// ---------------------------------------------------------------------------
 
 const RANDOM_ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 

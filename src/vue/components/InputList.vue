@@ -153,7 +153,7 @@ const selectionValue = computed(() => {
 
 const suggestedList = shallowRef<InputRatedSuggestion[]>([]);
 
-// === 来自 setOption 的选项（组件没有自身的「当前输入框」状态，全部由此驱动） ===
+// 来自 setOption 的选项（组件没有自身的「当前输入框」状态，全部由此驱动）
 
 /** 忽略输入内容，直接展示全部候选（显示成按钮的下拉菜单用法） */
 const alwaysShowAllSuggestions = ref(false);
@@ -217,7 +217,7 @@ function setOption(option: InputListProps) {
   triggerRef(defaultSelectionProvider);
 }
 
-// === 内部状态 ===
+// 内部状态
 
 /** **真正承载输入的元素**：文本的读写、选区维护、补全替换全都作用在它上面 */
 const inputRef = shallowRef<InputListBindElement | null>(null);
