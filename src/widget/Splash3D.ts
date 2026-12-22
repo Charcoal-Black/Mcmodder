@@ -2,26 +2,181 @@ import type { ConfigRepository } from "../config/ConfigRepository";
 import type { Mcmodder } from "../Mcmodder";
 import { Utils } from "../Utils";
 
+interface FontGlyph {
+  ha: number;
+  x_min: number;
+  x_max: number;
+  o?: string;
+  _cachedOutline?: string[];
+}
+
+interface FontData {
+  glyphs: Record<string, FontGlyph>;
+  ascender: number;
+  descender: number;
+  underlineThickness: number;
+  boundingBox: { xMin: number; xMax: number; yMin: number; yMax: number };
+  resolution: number;
+}
+
+interface OpenTypeCommand {
+  type: string;
+  x?: number;
+  y?: number;
+  x1?: number;
+  y1?: number;
+  x2?: number;
+  y2?: number;
+}
+
+interface OpenTypeGlyph {
+  advanceWidth: number;
+  xMin: number;
+  xMax: number;
+  unicodes?: number[];
+  unicode: number;
+  path: { commands: OpenTypeCommand[] };
+}
+
+interface OpenTypeFont {
+  unitsPerEm?: number;
+  encoding: { cmap: { glyphIndexMap: Record<number, number> } };
+  glyphs: { glyphs: Record<number, OpenTypeGlyph> };
+  ascender: number;
+  descender: number;
+  tables: {
+    post: { underlinePosition: number; underlineThickness: number };
+    head: { xMin: number; xMax: number; yMin: number; yMax: number };
+    name: unknown;
+  };
+  getEnglishName(name: string): string;
+}
+
+interface OpenTypeModule {
+  parse(buffer: ArrayBuffer): OpenTypeFont;
+}
+
+interface ShapePathLike {
+  moveTo(x: number, y: number): void;
+  lineTo(x: number, y: number): void;
+  quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void;
+  bezierCurveTo(cpx1: number, cpy1: number, cpx2: number, cpy2: number, x: number, y: number): void;
+  toShapes(): unknown[];
+}
+
+interface SplashColor {
+  setHSL(h: number, s: number, l: number): SplashColor;
+  copy(color: SplashColor): SplashColor;
+}
+
+interface SplashMaterial {
+  color: SplashColor;
+  emissive: SplashColor;
+  emissiveIntensity: number;
+  dispose(): void;
+}
+
+interface SplashGeometry {
+  boundingBox: { min: { x: number; y: number }; max: { x: number; y: number } };
+  computeBoundingBox(): void;
+  center(): void;
+  dispose(): void;
+}
+
+interface SplashMesh {
+  geometry: SplashGeometry;
+  material: SplashMaterial;
+  rotation: { y: number };
+  position: { y: number };
+}
+
+interface SplashLight {
+  position: { set(x: number, y: number, z: number): void };
+}
+
+interface SplashScene {
+  add(object: object): void;
+}
+
+interface SplashCamera {
+  fov: number;
+  aspect: number;
+  position: { z: number; set(x: number, y: number, z: number): void };
+  updateProjectionMatrix(): void;
+}
+
+interface SplashRenderer {
+  init?(): Promise<void>;
+  setSize(width: number, height: number, updateStyle?: boolean): void;
+  setPixelRatio(value: number): void;
+  setClearColor(color: number, alpha?: number): void;
+  render(scene: SplashScene, camera: SplashCamera): void;
+  dispose(): void;
+}
+
+interface ThreeModule {
+  WebGLRenderer?: new (params: Record<string, unknown>) => SplashRenderer;
+  WebGPURenderer?: new (params: Record<string, unknown>) => SplashRenderer;
+  Scene: new () => SplashScene;
+  PerspectiveCamera: new (fov: number, aspect: number, near: number, far: number) => SplashCamera;
+  ShapePath: new () => ShapePathLike;
+  ExtrudeGeometry: new (shapes: unknown[], parameters?: Record<string, unknown>) => SplashGeometry;
+  MeshStandardMaterial: new (parameters: Record<string, unknown>) => SplashMaterial;
+  Mesh: new (geometry: SplashGeometry, material: SplashMaterial) => SplashMesh;
+  Color: new () => SplashColor;
+  AmbientLight: new (color: number, intensity: number) => SplashLight;
+  DirectionalLight: new (color: number, intensity: number) => SplashLight;
+}
+
+interface SplashRuntime {
+  three: ThreeModule;
+  renderer: SplashRenderer;
+  scene: SplashScene;
+  camera: SplashCamera;
+  mesh: SplashMesh;
+  material: SplashMaterial;
+  backend: "webgpu" | "webgl";
+}
+
+interface WindowWithGlobals extends Window {
+  THREE?: ThreeModule;
+  opentype?: OpenTypeModule;
+}
+
+type GlobalScope = WindowWithGlobals & { unsafeWindow?: WindowWithGlobals };
+
+const THREE_WEBGPU_URL = "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.min.js";
+const DEFAULT_FONT_URL =
+  "https://fastly.jsdelivr.net/npm/@electron-fonts/noto-sans-sc/fonts/NotoSansSC-Regular.ttf";
+const FALLBACK_FONT_URLS = [
+  DEFAULT_FONT_URL,
+  "https://cdn.jsdelivr.net/npm/@electron-fonts/noto-sans-sc/fonts/NotoSansSC-Regular.ttf",
+  "https://fastly.jsdelivr.net/gh/google/fonts@main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
+];
+const FONT_DB_NAME = "McmodderFontDB";
+const FONT_STORE_NAME = "fonts";
+
+let webgpuThreePromise: Promise<ThreeModule> | null = null;
+
 function getFontFromIndexedDB(url: string): Promise<ArrayBuffer | null> {
   return new Promise((resolve) => {
     try {
-      const request = indexedDB.open("McmodderFontDB", 1);
-      request.onupgradeneeded = (e: any) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains("fonts")) {
-          db.createObjectStore("fonts");
+      const request = indexedDB.open(FONT_DB_NAME, 1);
+      request.onupgradeneeded = (event) => {
+        const db = (event.target as IDBOpenDBRequest).result;
+        if (!db.objectStoreNames.contains(FONT_STORE_NAME)) {
+          db.createObjectStore(FONT_STORE_NAME);
         }
       };
-      request.onsuccess = (e: any) => {
-        const db = e.target.result;
-        const tx = db.transaction("fonts", "readonly");
-        const store = tx.objectStore("fonts");
-        const getReq = store.get(url);
-        getReq.onsuccess = () => resolve(getReq.result || null);
+      request.onsuccess = (event) => {
+        const db = (event.target as IDBOpenDBRequest).result;
+        const tx = db.transaction(FONT_STORE_NAME, "readonly");
+        const getReq = tx.objectStore(FONT_STORE_NAME).get(url);
+        getReq.onsuccess = () => resolve((getReq.result as ArrayBuffer | undefined) ?? null);
         getReq.onerror = () => resolve(null);
       };
       request.onerror = () => resolve(null);
-    } catch (e) {
+    } catch {
       resolve(null);
     }
   });
@@ -30,75 +185,78 @@ function getFontFromIndexedDB(url: string): Promise<ArrayBuffer | null> {
 function saveFontToIndexedDB(url: string, buffer: ArrayBuffer): Promise<void> {
   return new Promise((resolve) => {
     try {
-      const request = indexedDB.open("McmodderFontDB", 1);
-      request.onupgradeneeded = (e: any) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains("fonts")) {
-          db.createObjectStore("fonts");
+      const request = indexedDB.open(FONT_DB_NAME, 1);
+      request.onupgradeneeded = (event) => {
+        const db = (event.target as IDBOpenDBRequest).result;
+        if (!db.objectStoreNames.contains(FONT_STORE_NAME)) {
+          db.createObjectStore(FONT_STORE_NAME);
         }
       };
-      request.onsuccess = (e: any) => {
-        const db = e.target.result;
-        const tx = db.transaction("fonts", "readwrite");
-        const store = tx.objectStore("fonts");
-        store.put(buffer, url);
+      request.onsuccess = (event) => {
+        const db = (event.target as IDBOpenDBRequest).result;
+        const tx = db.transaction(FONT_STORE_NAME, "readwrite");
+        tx.objectStore(FONT_STORE_NAME).put(buffer, url);
         tx.oncomplete = () => resolve();
       };
       request.onerror = () => resolve();
-    } catch (e) {
+    } catch {
       resolve();
     }
   });
 }
 
-let THREE: any;
-let Font: any;
-let TextGeometry: any;
-let TTFLoader: any;
-
-function createPaths(text: string, size: number, data: any, direction: string) {
+function createPaths(
+  three: ThreeModule,
+  text: string,
+  size: number,
+  data: FontData,
+): ShapePathLike[] {
   const chars = Array.from(text);
   const scale = size / data.resolution;
-  const line_height =
+  const lineHeight =
     (data.boundingBox.yMax - data.boundingBox.yMin + data.underlineThickness) * scale;
-  const paths: any[] = [];
+  const paths: ShapePathLike[] = [];
   let offsetX = 0;
   let offsetY = 0;
 
-  if (direction === "rtl" || direction === "tb") {
-    chars.reverse();
-  }
-
-  for (let i = 0; i < chars.length; i++) {
-    const char = chars[i];
+  for (const char of chars) {
     if (char === "\n") {
       offsetX = 0;
-      offsetY -= line_height;
-    } else {
-      const ret = createPath(char, scale, offsetX, offsetY, data);
-      if (ret) {
-        if (direction === "tb") {
-          offsetX = 0;
-          offsetY += data.ascender * scale;
-        } else {
-          offsetX += ret.offsetX;
-        }
-        paths.push(ret.path);
-      }
+      offsetY -= lineHeight;
+      continue;
+    }
+    const ret = createPath(three, char, scale, offsetX, offsetY, data);
+    if (ret) {
+      offsetX += ret.offsetX;
+      paths.push(ret.path);
     }
   }
   return paths;
 }
 
-function createPath(char: string, scale: number, offsetX: number, offsetY: number, data: any) {
+function createPath(
+  three: ThreeModule,
+  char: string,
+  scale: number,
+  offsetX: number,
+  offsetY: number,
+  data: FontData,
+): { offsetX: number; path: ShapePathLike } | null {
   const glyph = data.glyphs[char] || data.glyphs["?"];
   if (!glyph) {
     console.error("THREE.Font: character " + char + " does not exist.");
     return null;
   }
 
-  const path = new THREE.ShapePath();
-  let x, y, cpx, cpy, cpx1, cpy1, cpx2, cpy2;
+  const path = new three.ShapePath();
+  let x: number;
+  let y: number;
+  let cpx: number;
+  let cpy: number;
+  let cpx1: number;
+  let cpy1: number;
+  let cpx2: number;
+  let cpy2: number;
 
   if (glyph.o) {
     const outline = glyph._cachedOutline || (glyph._cachedOutline = glyph.o.split(" "));
@@ -106,268 +264,241 @@ function createPath(char: string, scale: number, offsetX: number, offsetY: numbe
       const action = outline[i++];
       switch (action) {
         case "m":
-          x = outline[i++] * scale + offsetX;
-          y = outline[i++] * scale + offsetY;
+          x = Number(outline[i++]) * scale + offsetX;
+          y = Number(outline[i++]) * scale + offsetY;
           path.moveTo(x, y);
           break;
         case "l":
-          x = outline[i++] * scale + offsetX;
-          y = outline[i++] * scale + offsetY;
+          x = Number(outline[i++]) * scale + offsetX;
+          y = Number(outline[i++]) * scale + offsetY;
           path.lineTo(x, y);
           break;
         case "q":
-          cpx = outline[i++] * scale + offsetX;
-          cpy = outline[i++] * scale + offsetY;
-          cpx1 = outline[i++] * scale + offsetX;
-          cpy1 = outline[i++] * scale + offsetY;
+          cpx = Number(outline[i++]) * scale + offsetX;
+          cpy = Number(outline[i++]) * scale + offsetY;
+          cpx1 = Number(outline[i++]) * scale + offsetX;
+          cpy1 = Number(outline[i++]) * scale + offsetY;
           path.quadraticCurveTo(cpx1, cpy1, cpx, cpy);
           break;
         case "b":
-          cpx = outline[i++] * scale + offsetX;
-          cpy = outline[i++] * scale + offsetY;
-          cpx1 = outline[i++] * scale + offsetX;
-          cpy1 = outline[i++] * scale + offsetY;
-          cpx2 = outline[i++] * scale + offsetX;
-          cpy2 = outline[i++] * scale + offsetY;
+          cpx = Number(outline[i++]) * scale + offsetX;
+          cpy = Number(outline[i++]) * scale + offsetY;
+          cpx1 = Number(outline[i++]) * scale + offsetX;
+          cpy1 = Number(outline[i++]) * scale + offsetY;
+          cpx2 = Number(outline[i++]) * scale + offsetX;
+          cpy2 = Number(outline[i++]) * scale + offsetY;
           path.bezierCurveTo(cpx1, cpy1, cpx2, cpy2, cpx, cpy);
           break;
       }
     }
   }
-  return { offsetX: glyph.ha * scale, path: path };
+  return { offsetX: glyph.ha * scale, path };
 }
 
-async function ensureThreeLoaded() {
-  if (THREE) return;
+function parseFontData(
+  opentypeLib: OpenTypeModule,
+  arraybuffer: ArrayBuffer,
+  displayText: string,
+): FontData {
+  const font = opentypeLib.parse(arraybuffer);
+  const round = Math.round;
+  const glyphs: Record<string, FontGlyph> = {};
+  const scale = 100000 / ((font.unitsPerEm || 2048) * 72);
+  const glyphIndexMap = font.encoding.cmap.glyphIndexMap;
 
-  THREE =
-    (window as any).THREE || (globalThis as any).THREE || (globalThis as any).unsafeWindow?.THREE;
-  if (!THREE) {
-    throw new Error("THREE is not defined");
+  const uniqueChars = Array.from(new Set(displayText + " ?"));
+  for (const char of uniqueChars) {
+    const codePoint = char.codePointAt(0);
+    if (codePoint === undefined) continue;
+    const glyphIndex = glyphIndexMap[codePoint];
+    if (glyphIndex === undefined) continue;
+    const glyph = font.glyphs.glyphs[glyphIndex];
+    if (!glyph) continue;
+
+    const token: FontGlyph = {
+      ha: round(glyph.advanceWidth * scale),
+      x_min: round(glyph.xMin * scale),
+      x_max: round(glyph.xMax * scale),
+      o: "",
+    };
+    glyph.path.commands.forEach((command) => {
+      if (command.type.toLowerCase() === "c") command.type = "b";
+      token.o += command.type.toLowerCase() + " ";
+      if (command.x !== undefined && command.y !== undefined) {
+        token.o += round(command.x * scale) + " " + round(command.y * scale) + " ";
+      }
+      if (command.x1 !== undefined && command.y1 !== undefined) {
+        token.o += round(command.x1 * scale) + " " + round(command.y1 * scale) + " ";
+      }
+      if (command.x2 !== undefined && command.y2 !== undefined) {
+        token.o += round(command.x2 * scale) + " " + round(command.y2 * scale) + " ";
+      }
+    });
+    if (Array.isArray(glyph.unicodes) && glyph.unicodes.length > 0) {
+      glyph.unicodes.forEach((unicode) => {
+        glyphs[String.fromCodePoint(unicode)] = token;
+      });
+    } else {
+      glyphs[String.fromCodePoint(glyph.unicode)] = token;
+    }
   }
 
-  Font = class {
-    public isFont = true;
-    public type = "Font";
-    public data: any;
-
-    constructor(data: any) {
-      this.data = data;
-    }
-
-    public generateShapes(text: string, size = 100, direction = "ltr") {
-      const shapes: any[] = [];
-      const paths = createPaths(text, size, this.data, direction);
-      for (let p = 0, pl = paths.length; p < pl; p++) {
-        shapes.push(...paths[p].toShapes());
-      }
-      return shapes;
-    }
+  return {
+    glyphs,
+    ascender: round(font.ascender * scale),
+    descender: round(font.descender * scale),
+    underlineThickness: font.tables.post.underlineThickness,
+    boundingBox: {
+      xMin: font.tables.head.xMin,
+      xMax: font.tables.head.xMax,
+      yMin: font.tables.head.yMin,
+      yMax: font.tables.head.yMax,
+    },
+    resolution: 1000,
   };
+}
 
-  TextGeometry = class extends THREE.ExtrudeGeometry {
-    constructor(text: string, parameters: any = {}) {
-      const font = parameters.font;
-      if (font === undefined) {
-        super();
-      } else {
-        const shapes = font.generateShapes(text, parameters.size, parameters.direction);
-        if (parameters.depth === undefined) parameters.depth = 50;
-        if (parameters.bevelThickness === undefined) parameters.bevelThickness = 10;
-        if (parameters.bevelSize === undefined) parameters.bevelSize = 8;
-        if (parameters.bevelEnabled === undefined) parameters.bevelEnabled = false;
-        super(shapes, parameters);
+async function loadFontBuffer(cacheKey: string, fontUrl: string): Promise<ArrayBuffer> {
+  const cached = await getFontFromIndexedDB(cacheKey);
+  if (cached) return cached;
+
+  const candidates = Array.from(new Set([fontUrl, ...FALLBACK_FONT_URLS].filter(Boolean)));
+  let lastError: unknown;
+  for (const url of candidates) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const buffer = await response.arrayBuffer();
+      if (buffer.byteLength === 0) throw new Error("Empty font response");
+      try {
+        await saveFontToIndexedDB(cacheKey, buffer);
+      } catch {
+        // 缓存失败不影响本次渲染
       }
+      return buffer;
+    } catch (error) {
+      lastError = error;
+      console.warn(`字体加载失败 (${url})，尝试下一个来源`, error);
     }
-  };
+  }
 
-  TTFLoader = class extends THREE.Loader {
-    public reversed = false;
+  Utils.commonMsg(`无法从设置的链接 (${fontUrl}) 获取字体数据...`, false);
+  throw lastError instanceof Error ? lastError : new Error("Failed to fetch font");
+}
 
-    constructor(manager?: any) {
-      super(manager);
-    }
+async function loadFontData(fontUrl: string, displayText: string): Promise<FontData> {
+  const buffer = await loadFontBuffer(fontUrl, fontUrl);
 
-    public load(url: string, onLoad: (data: any) => void, onError?: any) {
-      const scope = this;
-      const fetchWithCache = async (targetUrl: string): Promise<ArrayBuffer> => {
-        try {
-          const cachedBuffer = await getFontFromIndexedDB(targetUrl);
-          if (cachedBuffer) {
-            return cachedBuffer;
-          }
-        } catch (e) {}
+  const globalScope = globalThis as unknown as GlobalScope;
+  const opentypeLib =
+    (window as WindowWithGlobals).opentype ??
+    globalScope.opentype ??
+    globalScope.unsafeWindow?.opentype;
+  if (!opentypeLib) throw new Error("opentype is not defined");
+  return parseFontData(opentypeLib, buffer, displayText);
+}
 
-        const response = await fetch(targetUrl);
-        if (!response.ok) {
-          Utils.commonMsg(`无法从设置的链接 (${targetUrl}) 获取字体数据...`, false);
-          throw new Error("Failed to fetch font");
-        }
-        const buffer = await response.arrayBuffer();
-        try {
-          await saveFontToIndexedDB(targetUrl, buffer);
-        } catch (e) {}
-        return buffer;
-      };
+function getGlobalThree(): ThreeModule | undefined {
+  const globalScope = globalThis as unknown as GlobalScope;
+  return (
+    (window as WindowWithGlobals).THREE ?? globalScope.THREE ?? globalScope.unsafeWindow?.THREE
+  );
+}
 
-      fetchWithCache(url)
-        .then((buffer) => {
-          try {
-            onLoad(scope.parse(buffer));
-          } catch (e) {
-            if (onError) {
-              onError(e);
-            } else {
-              console.error(e);
-            }
-          }
-        })
-        .catch((err) => {
-          if (onError) {
-            onError(err);
-          } else {
-            console.error(err);
-          }
-        });
-    }
-
-    public parse(arraybuffer: any) {
-      const scope = this;
-      const targetText = (scope as any).displayText || "";
-      const opentypeLib =
-        (window as any).opentype ||
-        (globalThis as any).opentype ||
-        (globalThis as any).unsafeWindow?.opentype;
-      if (!opentypeLib) {
-        throw new Error("opentype is not defined");
+async function loadWebGPUThree(parent: Mcmodder): Promise<ThreeModule> {
+  if (!webgpuThreePromise) {
+    webgpuThreePromise = (async () => {
+      const timeout = Promise.withResolvers<never>();
+      const timer = window.setTimeout(
+        () => timeout.reject(new Error("WebGPU Three.js 加载超时")),
+        30000,
+      );
+      const response = await Promise.race([
+        parent.web.createRequest(
+          { url: THREE_WEBGPU_URL, method: "GET" },
+          "加载 WebGPU Three.js",
+          true,
+        ),
+        timeout.promise,
+      ]).finally(() => window.clearTimeout(timer));
+      if (response.status >= 400 || !response.responseText) {
+        throw new Error(`WebGPU Three.js 加载失败：HTTP ${response.status}`);
       }
-
-      function convert(font: any, reversed: boolean, text: string) {
-        const round = Math.round;
-        const glyphs: any = {};
-        const scale = 100000 / ((font.unitsPerEm || 2048) * 72);
-        const glyphIndexMap = font.encoding.cmap.glyphIndexMap;
-
-        const uniqueChars = Array.from(new Set(text + " ?"));
-        for (let i = 0; i < uniqueChars.length; i++) {
-          const char = uniqueChars[i];
-          const codePoint = char.codePointAt(0);
-          if (codePoint === undefined) continue;
-
-          const glyphIndex = glyphIndexMap[codePoint];
-          if (glyphIndex === undefined) continue;
-
-          const glyph = font.glyphs.glyphs[glyphIndex];
-          if (!glyph) continue;
-
-          const token: any = {
-            ha: round(glyph.advanceWidth * scale),
-            x_min: round(glyph.xMin * scale),
-            x_max: round(glyph.xMax * scale),
-            o: "",
-          };
-          if (reversed) {
-            glyph.path.commands = reverseCommands(glyph.path.commands);
-          }
-          glyph.path.commands.forEach((command: any) => {
-            if (command.type.toLowerCase() === "c") {
-              command.type = "b";
-            }
-            token.o += command.type.toLowerCase() + " ";
-            if (command.x !== undefined && command.y !== undefined) {
-              token.o += round(command.x * scale) + " " + round(command.y * scale) + " ";
-            }
-            if (command.x1 !== undefined && command.y1 !== undefined) {
-              token.o += round(command.x1 * scale) + " " + round(command.y1 * scale) + " ";
-            }
-            if (command.x2 !== undefined && command.y2 !== undefined) {
-              token.o += round(command.x2 * scale) + " " + round(command.y2 * scale) + " ";
-            }
-          });
-          if (Array.isArray(glyph.unicodes) && glyph.unicodes.length > 0) {
-            glyph.unicodes.forEach((unicode: number) => {
-              glyphs[String.fromCodePoint(unicode)] = token;
-            });
-          } else {
-            glyphs[String.fromCodePoint(glyph.unicode)] = token;
-          }
-        }
-
-        return {
-          glyphs: glyphs,
-          familyName: font.getEnglishName("fullName"),
-          ascender: round(font.ascender * scale),
-          descender: round(font.descender * scale),
-          underlinePosition: font.tables.post.underlinePosition,
-          underlineThickness: font.tables.post.underlineThickness,
-          boundingBox: {
-            xMin: font.tables.head.xMin,
-            xMax: font.tables.head.xMax,
-            yMin: font.tables.head.yMin,
-            yMax: font.tables.head.yMax,
-          },
-          resolution: 1000,
-          original_font_information: font.tables.name,
-        };
+      const blob = new Blob([response.responseText], { type: "text/javascript" });
+      const blobUrl = URL.createObjectURL(blob);
+      try {
+        // 静态 import 无法加载运行时从 CDN 取得的模块，这里只能对 blob URL 动态导入
+        return (await import(/* @vite-ignore */ blobUrl)) as ThreeModule;
+      } finally {
+        URL.revokeObjectURL(blobUrl);
       }
+    })().catch((error) => {
+      webgpuThreePromise = null;
+      throw error;
+    });
+  }
+  return webgpuThreePromise;
+}
 
-      function reverseCommands(commands: any[]) {
-        const paths: any[] = [];
-        let path: any[] = [];
-        commands.forEach((c) => {
-          if (c.type.toLowerCase() === "m") {
-            path = [c];
-            paths.push(path);
-          } else if (c.type.toLowerCase() !== "z") {
-            path.push(c);
-          }
-        });
+function buildSplashScene(three: ThreeModule, displayText: string, fontData: FontData) {
+  const scene = new three.Scene();
+  const camera = new three.PerspectiveCamera(45, 1, 0.1, 1000);
+  camera.position.set(0, 0, 5);
 
-        const reversed: any[] = [];
-        paths.forEach((p) => {
-          const result = {
-            type: "m",
-            x: p[p.length - 1].x,
-            y: p[p.length - 1].y,
-          };
-          reversed.push(result);
-          for (let i = p.length - 1; i > 0; i--) {
-            const command = p[i];
-            const result: any = { type: command.type };
-            if (command.x2 !== undefined && command.y2 !== undefined) {
-              result.x1 = command.x2;
-              result.y1 = command.y2;
-              result.x2 = command.x1;
-              result.y2 = command.y1;
-            } else if (command.x1 !== undefined && command.y1 !== undefined) {
-              result.x1 = command.x1;
-              result.y1 = command.y1;
-            }
-            result.x = p[i - 1].x;
-            result.y = p[i - 1].y;
-            reversed.push(result);
-          }
-        });
-        return reversed;
-      }
+  const ambientLight = new three.AmbientLight(0xffffff, 0.2);
+  scene.add(ambientLight);
 
-      return convert(opentypeLib.parse(arraybuffer), this.reversed, targetText);
-    }
-  };
+  const dirLightLeft = new three.DirectionalLight(0xff0040, 2.0);
+  dirLightLeft.position.set(-10, 0, 0);
+  scene.add(dirLightLeft);
+
+  const dirLightRight = new three.DirectionalLight(0x0080ff, 2.0);
+  dirLightRight.position.set(10, 0, 0);
+  scene.add(dirLightRight);
+
+  const dirLightBottom = new three.DirectionalLight(0x80ff80, 2.0);
+  dirLightBottom.position.set(0, -10, 0);
+  scene.add(dirLightBottom);
+
+  const dirLightTop = new three.DirectionalLight(0xffff00, 2.0);
+  dirLightTop.position.set(0, 10, 0);
+  scene.add(dirLightTop);
+
+  const shapes = createPaths(three, displayText, 1.6, fontData).flatMap((path) => path.toShapes());
+  const geometry = new three.ExtrudeGeometry(shapes, {
+    size: 1.6,
+    depth: 0.4,
+    curveSegments: 6,
+    bevelEnabled: true,
+    bevelThickness: 0.08,
+    bevelSize: 0.04,
+    bevelOffset: 0,
+    bevelSegments: 3,
+  });
+  geometry.computeBoundingBox();
+  geometry.center();
+
+  const material = new three.MeshStandardMaterial({
+    color: new three.Color().setHSL(0, 1.0, 0.5),
+    emissive: new three.Color().setHSL(0, 1.0, 0.5),
+    emissiveIntensity: 1.0,
+    roughness: 0.2,
+    metalness: 0.8,
+  });
+  const mesh = new three.Mesh(geometry, material);
+  scene.add(mesh);
+
+  return { scene, camera, mesh, material };
 }
 
 export class Splash3D {
-  private parent: Mcmodder;
-  private configs: ConfigRepository;
+  private readonly parent: Mcmodder;
+  private readonly configs: ConfigRepository;
   private container: HTMLDivElement | null = null;
   private canvas: HTMLCanvasElement | null = null;
-  private renderer: any = null;
-  private scene: any = null;
-  private camera: any = null;
-  private mesh: any = null;
+  private runtime: SplashRuntime | null = null;
   private animationFrameId: number | null = null;
-  private text: string = "";
-  private texture: any = null;
+  private text = "";
 
   constructor(parent: Mcmodder) {
     this.parent = parent;
@@ -387,22 +518,14 @@ export class Splash3D {
       return;
     }
 
-    if (!targetElement.length) {
-      return;
-    }
-
+    if (!targetElement.length) return;
     const textElement = isV4
       ? targetElement.find("span").first()
       : targetElement.find(".text").first();
-    if (!textElement.length) {
-      return;
-    }
+    if (!textElement.length) return;
 
     this.text = textElement.text().trim();
-    if (!this.text) {
-      return;
-    }
-
+    if (!this.text) return;
     this.text = this.text.replace(this.parent.currentUsername || "百科酱", "%s");
     const displayFormattedText = this.text.replace("%s", this.parent.currentUsername || "百科酱");
 
@@ -430,136 +553,133 @@ export class Splash3D {
     this.canvas.style.width = "100%";
     this.canvas.style.height = "100%";
     this.container.appendChild(this.canvas);
+    this.updateContainerWidth(targetElement);
 
-    this.setupScene(displayFormattedText, targetElement, isV4);
+    void this.setupScene(displayFormattedText, targetElement, isV4);
+  }
+
+  private updateContainerWidth(targetElement: JQuery) {
+    if (!this.container) return;
+    const rect = targetElement[0]?.getBoundingClientRect();
+    if (!rect || rect.width === 0 || rect.height === 0) return;
+    const centerX = rect.left + rect.width / 2;
+    const available = Math.min(
+      1000,
+      Math.max(240, 2 * Math.min(centerX, window.innerWidth - centerX) - 40),
+    );
+    this.container.style.width = `${Math.round(available)}px`;
   }
 
   private async setupScene(displayText: string, targetElement: JQuery, isV4: boolean) {
     if (!this.canvas || !this.container) return;
 
+    const fontUrl = this.configs.getSettings("splashFontUrl") || DEFAULT_FONT_URL;
+
+    let fontData: FontData;
     try {
-      await ensureThreeLoaded();
-    } catch (err) {
-      console.error("Failed to dynamically load Three.js:", err);
+      fontData = await loadFontData(fontUrl, displayText);
+    } catch (error) {
+      console.error("Failed to load TTF font:", error);
       return;
     }
 
-    const width = this.container.clientWidth || 300;
-    const height = this.container.clientHeight || 80;
-
-    this.scene = new THREE.Scene();
-
-    this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
-    this.camera.position.set(0, 0, 5);
+    this.updateContainerWidth(targetElement);
 
     try {
-      this.renderer = new THREE.WebGLRenderer({
-        canvas: this.canvas,
-        antialias: true,
-        alpha: true,
-      }) as any;
-      this.renderer!.setSize(width, height, false);
-      this.renderer!.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      this.renderer!.setClearColor(0x000000, 0);
-    } catch (err) {
+      this.runtime = await this.createRuntime(displayText, fontData);
+    } catch (error) {
+      console.error("Failed to create splash renderer:", error);
       return;
     }
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
-    this.scene.add(ambientLight);
+    this.canvas.dataset.renderer = this.runtime.backend;
+    this.updateCameraZ();
 
-    const dirLightLeft = new THREE.DirectionalLight(0xff0040, 2.0);
-    dirLightLeft.position.set(-10, 0, 0);
-    this.scene.add(dirLightLeft);
+    if (isV4) {
+      targetElement.find("span").first().css({ opacity: 0, pointerEvents: "none" });
+    } else {
+      targetElement.find(".text, .shadow").css({ opacity: 0, pointerEvents: "none" });
+    }
 
-    const dirLightRight = new THREE.DirectionalLight(0x0080ff, 2.0);
-    dirLightRight.position.set(10, 0, 0);
-    this.scene.add(dirLightRight);
-
-    const dirLightBottom = new THREE.DirectionalLight(0x80ff80, 2.0);
-    dirLightBottom.position.set(0, -10, 0);
-    this.scene.add(dirLightBottom);
-
-    const dirLightTop = new THREE.DirectionalLight(0xffff00, 2.0);
-    dirLightTop.position.set(0, 10, 0);
-    this.scene.add(dirLightTop);
-
-    const fontUrl =
-      this.configs.getSettings("splashFontUrl") ||
-      "https://cdn.jsdelivr.net.cn/npm/@electron-fonts/noto-sans-sc/fonts/NotoSansSC-Regular.ttf";
-
-    const ttfLoader = new TTFLoader();
-    (ttfLoader as any).displayText = displayText;
-    ttfLoader.load(
-      fontUrl,
-      (json: any) => {
-        const font = new Font(json);
-        const textGeo = new TextGeometry(displayText, {
-          font: font,
-          size: 1.6,
-          depth: 0.4,
-          curveSegments: 6,
-          bevelEnabled: true,
-          bevelThickness: 0.08,
-          bevelSize: 0.04,
-          bevelOffset: 0,
-          bevelSegments: 3,
-        });
-
-        textGeo.computeBoundingBox();
-        textGeo.center();
-
-        const material = new THREE.MeshStandardMaterial({
-          color: new THREE.Color().setHSL(0, 1.0, 0.5),
-          emissive: new THREE.Color().setHSL(0, 1.0, 0.5),
-          emissiveIntensity: 1.0,
-          roughness: 0.2,
-          metalness: 0.8,
-        });
-
-        this.mesh = new THREE.Mesh(textGeo, material);
-        this.scene!.add(this.mesh);
-
-        this.updateCameraZ();
-
-        if (isV4) {
-          targetElement.find("span").first().css({ opacity: 0, pointerEvents: "none" });
-        } else {
-          targetElement.find(".text, .shadow").css({ opacity: 0, pointerEvents: "none" });
-        }
-
-        this.container!.style.opacity = "1";
-
-        const startTime = Date.now();
-        this.animate(startTime, material);
-
-        window.addEventListener("resize", this.onResize);
-      },
-      undefined,
-      (error: any) => {
-        console.error("Failed to load TTF font:", error);
-      },
-    );
+    this.container.style.opacity = "1";
+    this.animate(Date.now());
+    window.addEventListener("resize", this.onResize);
   }
 
-  private animate = (startTime: number, material: any) => {
-    this.animationFrameId = requestAnimationFrame(() => this.animate(startTime, material));
+  private async createRuntime(displayText: string, fontData: FontData): Promise<SplashRuntime> {
+    if (!this.canvas) throw new Error("canvas is not ready");
+    const width = this.container?.clientWidth || 300;
+    const height = this.container?.clientHeight || 80;
 
+    if ("gpu" in navigator && navigator.gpu) {
+      try {
+        const three = await loadWebGPUThree(this.parent);
+        if (three.WebGPURenderer) {
+          const renderer = new three.WebGPURenderer({
+            canvas: this.canvas,
+            antialias: true,
+            alpha: true,
+          });
+          await renderer.init?.();
+          return this.initializeRuntime(
+            three,
+            renderer,
+            displayText,
+            fontData,
+            width,
+            height,
+            "webgpu",
+          );
+        }
+      } catch (error) {
+        console.warn("WebGPU 渲染不可用，回退 WebGL：", error);
+      }
+    }
+
+    const three = getGlobalThree();
+    if (!three) throw new Error("THREE is not defined");
+    if (!three.WebGLRenderer) throw new Error("WebGLRenderer is not defined");
+    const renderer = new three.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      alpha: true,
+    });
+    return this.initializeRuntime(three, renderer, displayText, fontData, width, height, "webgl");
+  }
+
+  private initializeRuntime(
+    three: ThreeModule,
+    renderer: SplashRenderer,
+    displayText: string,
+    fontData: FontData,
+    width: number,
+    height: number,
+    backend: "webgpu" | "webgl",
+  ): SplashRuntime {
+    const { scene, camera, mesh, material } = buildSplashScene(three, displayText, fontData);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor(0x000000, 0);
+    return { three, renderer, scene, camera, mesh, material, backend };
+  }
+
+  private animate = (startTime: number) => {
+    this.animationFrameId = requestAnimationFrame(() => this.animate(startTime));
+
+    const runtime = this.runtime;
+    if (!runtime) return;
     const elapsedTime = (Date.now() - startTime) / 1000;
 
-    if (this.mesh) {
-      this.mesh.rotation.y = Math.sin(elapsedTime);
-      this.mesh.position.y = Math.sin(elapsedTime * 1.5) * 0.25;
-    }
+    runtime.mesh.rotation.y = Math.sin(elapsedTime);
+    runtime.mesh.position.y = Math.sin(elapsedTime * 1.5) * 0.25;
 
     const hue = (elapsedTime * 0.15) % 1.0;
-    const color = new THREE.Color().setHSL(hue, 1.0, 0.5);
-
-    if (material) {
-      material.color.copy(color);
-      material.emissive.copy(color);
-      material.emissiveIntensity = 1.0 + Math.sin(elapsedTime * 2.0) * 0.2;
-    }
+    const color = new runtime.three.Color().setHSL(hue, 1.0, 0.5);
+    runtime.material.color.copy(color);
+    runtime.material.emissive.copy(color);
+    runtime.material.emissiveIntensity = 1.0 + Math.sin(elapsedTime * 2.0) * 0.2;
 
     if (this.container) {
       const hueDeg = Math.round(hue * 360);
@@ -567,61 +687,55 @@ export class Splash3D {
       this.container.style.filter = `drop-shadow(0 0 ${shadowRadius}px hsl(${hueDeg}, 100%, 50%))`;
     }
 
-    if (this.renderer && this.scene && this.camera) {
-      this.renderer.render(this.scene, this.camera);
-    }
+    runtime.renderer.render(runtime.scene, runtime.camera);
   };
 
   private updateCameraZ() {
-    if (!this.camera || !this.mesh || !this.container) return;
-    const geom = this.mesh.geometry;
-    geom.computeBoundingBox();
-    const boundingBox = geom.boundingBox;
+    const runtime = this.runtime;
+    if (!runtime || !this.container) return;
+    const geometry = runtime.mesh.geometry;
+    geometry.computeBoundingBox();
+    const boundingBox = geometry.boundingBox;
     const textWidth = boundingBox.max.x - boundingBox.min.x;
     const textHeight = boundingBox.max.y - boundingBox.min.y;
 
     const width = this.container.clientWidth || 300;
     const height = this.container.clientHeight || 80;
-
-    const fovRad = (this.camera.fov * Math.PI) / 180;
+    const fovRad = (runtime.camera.fov * Math.PI) / 180;
     const aspect = width / height;
-
     const zHeight = textHeight / (2 * Math.tan(fovRad / 2));
     const zWidth = textWidth / (2 * aspect * Math.tan(fovRad / 2));
 
-    const paddingFactor = 2.0;
-    this.camera.position.z = Math.max(zHeight, zWidth) * paddingFactor;
+    runtime.camera.position.z = Math.max(zHeight, zWidth) * 2.0;
   }
 
   private onResize = () => {
-    if (!this.container || !this.canvas || !this.camera || !this.renderer) return;
+    const runtime = this.runtime;
+    if (!this.container || !runtime) return;
 
     const width = this.container.clientWidth;
     const height = this.container.clientHeight;
-
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
-
-    this.renderer.setSize(width, height, false);
+    runtime.camera.aspect = width / height;
+    runtime.camera.updateProjectionMatrix();
+    runtime.renderer.setSize(width, height, false);
     this.updateCameraZ();
   };
 
   public destroy() {
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
     }
     window.removeEventListener("resize", this.onResize);
 
-    if (this.container && this.container.parentElement) {
+    if (this.container?.parentElement) {
       this.container.parentElement.removeChild(this.container);
     }
-
-    if (this.texture) {
-      this.texture.dispose();
-    }
-
-    if (this.renderer) {
-      this.renderer.dispose();
+    if (this.runtime) {
+      this.runtime.mesh.geometry.dispose();
+      this.runtime.material.dispose();
+      void this.runtime.renderer.dispose();
+      this.runtime = null;
     }
   }
 }

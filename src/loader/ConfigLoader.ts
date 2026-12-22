@@ -1087,12 +1087,12 @@ export const settings = [
             description: "闪烁标语在 3D Bloom 风格下所使用的 TTF 字体 CDN 链接。",
             type: "dropdownTextMenu",
             value:
-              "https://cdn.jsdelivr.net.cn/npm/@electron-fonts/noto-sans-sc/fonts/NotoSansSC-Regular.ttf",
+              "https://fastly.jsdelivr.net/npm/@electron-fonts/noto-sans-sc/fonts/NotoSansSC-Regular.ttf",
             suggestion: [
               {
                 text: "Noto Sans SC",
                 value:
-                  "https://cdn.jsdelivr.net.cn/npm/@electron-fonts/noto-sans-sc/fonts/NotoSansSC-Regular.ttf",
+                  "https://fastly.jsdelivr.net/npm/@electron-fonts/noto-sans-sc/fonts/NotoSansSC-Regular.ttf",
                 showValue: true,
               },
             ],
