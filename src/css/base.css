@@ -1391,7 +1391,6 @@ div.mcmodder-text-result {
   margin: 4px;
   padding: 0.25em;
   font-size: 12px;
-  overscroll-behavior-y: contain;
   line-height: 1.3em;
   white-space: pre-wrap;
   overflow: auto;
@@ -1581,6 +1580,7 @@ div.mcmodder-text-result {
 .mcmodder-changelog,
 .mcmodder-almanacs .good,
 .mcmodder-almanacs .bad,
+.mcmodder-multicompare-item,
 .sl-state-block,
 .header-right .header-search form,
 .form-control,
@@ -1902,26 +1902,27 @@ body .top-main .pulldown .arrow {
 .mcmodder-multicompare-status {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--mcmodder-width-padding-2);
   color: var(--mcmodder-color-text-dark1);
   font-size: 14px;
 }
-.mcmodder-multicompare-item {
-  border: 1px solid var(--mcmodder-color-primary-transparent1);
-  border-radius: var(--mcmodder-width-radius);
-  padding: 8px;
-  background-color: var(--mcmodder-color-background-transparent);
+body .mcmodder-multicompare-item {
+  padding: var(--mcmodder-width-padding-3) var(--mcmodder-width-padding-2);
 }
 .mcmodder-multicompare-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--mcmodder-width-padding-2);
   font-size: 14px;
 }
 .mcmodder-multicompare-index {
   font-weight: 600;
-  color: var(--mcmodder-color-primary);
+  color: var(--mcmodder-color-primary-dark2);
+}
+.mcmodder-multicompare-title {
+  display: flex;
+  gap: 4px;
 }
 .mcmodder-multicompare-time {
   color: var(--mcmodder-color-text-dark1);
@@ -1932,6 +1933,7 @@ body .top-main .pulldown .arrow {
 .mcmodder-multicompare-desc {
   margin: 4px 0;
   color: var(--mcmodder-color-text-dark1);
+  font-size: 14px;
 }
 .mcmodder-multicompare-table-wrap {
   overflow-x: auto;
@@ -1940,6 +1942,10 @@ body .top-main .pulldown .arrow {
 .mcmodder-multicompare-table-wrap .difference-table {
   min-width: 100%;
   margin: 0;
+}
+.mcmodder-multicompare-table-wrap td p {
+  max-width: inherit;
+  overflow: inherit;
 }
 .mcmodder-multicompare-text {
   margin-top: 4px;

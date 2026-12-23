@@ -7,7 +7,9 @@ export class PlatformCompareFrame {
   private static parse(node: JQuery): [PlatformMap, NodeMap] {
     const platforms: PlatformMap = {};
     const nodes: NodeMap = new Map();
-    let category: Set<string>;
+    // 一些很老的模组资料支持 MC 版本根本没有加载器的区分，
+    // 需要给根本没有指定加载器的情形兜底
+    let category = new Set<string>();
     let loaderName = "";
     let nodeRecord: Record<string, HTMLElement>;
     if (node.text() === "-") {

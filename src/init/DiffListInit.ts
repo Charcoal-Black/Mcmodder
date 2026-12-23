@@ -8,7 +8,8 @@ import { Init } from "./Init";
 interface DiffStep {
   newer: string;
   older: string;
-  editor: string;
+  editorUid: number;
+  editorName: string;
   description: string;
   time: string;
 }
@@ -93,7 +94,8 @@ export class DiffListInit extends Init {
       steps.push({
         newer: values[i],
         older: values[i + 1],
-        editor: cells.eq(1).text().trim(),
+        editorUid: Utils.getCenterUIDFromURL(cells.eq(1).find("a").attr("href")),
+        editorName: cells.eq(1).text().trim(),
         description: cells.eq(2).text().trim(),
         time: cells.eq(3).text().trim(),
       });
@@ -203,14 +205,25 @@ export class DiffListInit extends Init {
   private buildHeader(step: DiffStep, url: string, index: number, total: number) {
     const header = $('<div class="mcmodder-multicompare-header"></div>');
     $('<span class="mcmodder-multicompare-index"></span>')
-      .text(`${index + 1} / ${total}`)
+      .text(`${(index + 1).toLocaleString()} / ${total.toLocaleString()}`)
       .appendTo(header);
-    if (step.editor) {
-      $('<span class="mcmodder-multicompare-editor"></span>').text(step.editor).appendTo(header);
+    const title = $('<div class="mcmodder-multicompare-title"></div>').appendTo(header);
+    if (step.editorUid && step.editorName) {
+      $(document.createTextNode("由")).appendTo(title);
+      const span = $('<span class="mcmodder-multicompare-editor"></span>').appendTo(title);
+      $("<a>")
+        .attr({
+          target: "_blank",
+          href: Utils.getCenterURL(step.editorUid),
+        })
+        .text(step.editorName)
+        .appendTo(span);
     }
     if (step.time) {
-      $('<span class="mcmodder-multicompare-time"></span>').text(step.time).appendTo(header);
+      $(document.createTextNode("编辑于")).appendTo(title);
+      $('<span class="mcmodder-multicompare-time"></span>').text(step.time).appendTo(title);
     }
+    $(document.createTextNode("。")).appendTo(title);
     $('<a class="mcmodder-multicompare-link" target="_blank" rel="noopener"></a>')
       .attr("href", url)
       .text("查看原对比页")
@@ -232,7 +245,9 @@ export class DiffListInit extends Init {
     const block = $('<section class="mcmodder-multicompare-item"></section>');
     block.append(this.buildHeader(step, url, index, total));
     if (step.description) {
-      $('<div class="mcmodder-multicompare-desc"></div>').text(step.description).appendTo(block);
+      $('<p class="mcmodder-multicompare-desc text-info"></p>')
+        .text(`改动说明：${step.description}`)
+        .appendTo(block);
     }
 
     const table = $frame.find(".difference-table").first();
