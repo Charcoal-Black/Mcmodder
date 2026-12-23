@@ -237,8 +237,10 @@ export class CenterHomeInit extends CenterBaseInit {
     if (this.configs.getSettings("nightMode"))
       $(".post-block img").bind("load", (e) => {
         const img = e.currentTarget as HTMLImageElement;
-        if (img.src === Values.assets.mcmod.imagesNone) {
+        if (img.src === Values.assets.mcmod.imagesNone && this.parent.isNightMode) {
           img.src = Values.assets.nightMode.imagesNone;
+        } else if (img.src === Values.assets.nightMode.imagesNone && !this.parent.isNightMode) {
+          img.src = Values.assets.mcmod.imagesNone;
         }
       });
 

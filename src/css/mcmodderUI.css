@@ -485,7 +485,13 @@ body .star_block .title .hover {
 .col-lg-12.server-listtype-switch {
   padding-left: 1em;
 }
-.class-excount .star .block-left,
+.class-excount .star .block-left {
+  background: linear-gradient(
+    45deg,
+    var(--mcmodder-color-primary-dark2-transparent1),
+    var(--mcmodder-color-accent-dark2-transparent1)
+  );
+}
 .bootstrap-tagsinput .tag {
   background: linear-gradient(
     45deg,
@@ -1281,7 +1287,7 @@ body .header-container {
   margin: 4em 1em;
 }
 .center-content.post-list .post-block {
-  padding: 0.2em var(--mcmodder-width-padding-3);
+  padding: var(--mcmodder-width-padding-3);
   width: 100%;
 }
 .center-content.post-list .post-block .info .other .click {

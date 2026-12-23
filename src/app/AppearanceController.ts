@@ -92,9 +92,12 @@ export class AppearanceController {
     const icon = $("#mcmodder-night-switch i");
     if (nightMode) {
       icon.removeClass("on");
-      if ($("#item-cover-preview-img").first().attr("src") === Values.assets.mcmod.imagesNone) {
-        $("#item-cover-preview-img").attr("src", Values.assets.nightMode.imagesNone);
-      }
+      $(".cover img").each((_, _img) => {
+        const img = $(_img);
+        if (img.prop("src") === Values.assets.mcmod.imagesNone) {
+          img.prop("src", Values.assets.nightMode.imagesNone);
+        }
+      });
       this.parent.echartsUtils.enableNightStyle();
       $("html").addClass("dark").attr("data-theme", "dark");
       this.parent.ueditorFrame.forEach((e) => {
@@ -106,9 +109,12 @@ export class AppearanceController {
       });
     } else {
       icon.addClass("on");
-      if ($("#item-cover-preview-img").first().attr("src") === Values.assets.nightMode.imagesNone) {
-        $("#item-cover-preview-img").attr("src", Values.assets.mcmod.imagesNone);
-      }
+      $(".cover img").each((_, _img) => {
+        const img = $(_img);
+        if (img.prop("src") === Values.assets.nightMode.imagesNone) {
+          img.prop("src", Values.assets.mcmod.imagesNone);
+        }
+      });
       this.parent.echartsUtils.disableNightStyle();
       $("html").removeClass("dark").removeAttr("data-theme");
       this.parent.ueditorFrame.forEach((e) => {
