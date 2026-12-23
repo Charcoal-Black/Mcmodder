@@ -48,27 +48,31 @@ export class ItemPageInit extends Init {
     });
 
     // 快速编辑
-    const classID = Utils.abstractIDFromURL($(".common-nav .item").eq(1).attr("href"), "class");
-    $(".maintext .tool .fa-pen-square").each((_, e) => {
-      const btn = $(e).parent("a");
-      const li = btn.parent("li");
-      const id = Utils.abstractIDFromURL(btn.attr("href"), "item/edit");
-      const li2 = $("<li>").insertAfter(li);
-      const btn2 = $('<a target="_blank"><i class="fas fa-rocket"></i>快速编辑</a>');
-      let loading = false;
-      const text = btn2
-        .contents()
-        .filter((_, e) => e.nodeType === Node.TEXT_NODE)
-        .get(0) as unknown as Text;
-      btn2.appendTo(li2).click(async () => {
-        if (loading) return;
-        loading = true;
-        text.textContent = "加载中...";
-        await quickEdit(this.parent, id, classID);
-        loading = false;
-        text.textContent = "快速编辑";
+    const lv: number = this.configs.getProfile("lv");
+    const permission: Permission = this.configs.getProfile("permission");
+    if (Utils.canSubmitWithoutCaptcha(lv, permission)) {
+      const classID = Utils.abstractIDFromURL($(".common-nav .item").eq(1).attr("href"), "class");
+      $(".maintext .tool .fa-pen-square").each((_, e) => {
+        const btn = $(e).parent("a");
+        const li = btn.parent("li");
+        const id = Utils.abstractIDFromURL(btn.attr("href"), "item/edit");
+        const li2 = $("<li>").insertAfter(li);
+        const btn2 = $('<a target="_blank"><i class="fas fa-rocket"></i>快速编辑</a>');
+        let loading = false;
+        const text = btn2
+          .contents()
+          .filter((_, e) => e.nodeType === Node.TEXT_NODE)
+          .get(0) as unknown as Text;
+        btn2.appendTo(li2).click(async () => {
+          if (loading) return;
+          loading = true;
+          text.textContent = "加载中...";
+          await quickEdit(this.parent, id, classID);
+          loading = false;
+          text.textContent = "快速编辑";
+        });
       });
-    });
+    }
 
     // 矿物词典
     /* if (this.configs.getSettings("mcmodderUI")) */ $(".item-dict").each((_, c) => {

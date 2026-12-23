@@ -134,6 +134,8 @@ export class Utils {
 
   static hasAdminAccess = ui.hasAdminAccess;
 
+  static canSubmitWithoutCaptcha = ui.canSubmitWithoutCaptcha;
+
   static hasVerifyOperateAccess = ui.hasVerifyOperateAccess;
 
   static hasVerifyAccess = ui.hasVerifyAccess;
@@ -185,6 +187,8 @@ export class Utils {
   static itemToEditorData = parser.itemToEditorData;
 
   static parseItemEditorDocument = parser.parseItemEditorDocument;
+
+  static parseEditorDataFromItemEditorDocument = parser.parseEditorDataFromItemEditorDocument;
 
   static parsePayload = parser.parsePayload;
 

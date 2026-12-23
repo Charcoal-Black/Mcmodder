@@ -1495,6 +1495,10 @@ div.mcmodder-text-result {
 #mcmodder-verify-window .common-text img.mcmodder-compare-icon.large {
   cursor: zoom-out;
 }
+.mcmodder-verifylist-opt {
+  display: flex;
+  gap: 4px;
+}
 .mcmodder-monospace {
   font-family: var(--mcmodder-font-monospace);
 }

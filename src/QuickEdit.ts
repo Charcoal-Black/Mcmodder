@@ -4,17 +4,26 @@ import ItemEditForm from "./vue/components/form/ItemEditForm.vue";
 import type { ComponentExposed } from "vue-component-type-helpers";
 import type { Mcmodder } from "./Mcmodder.ts";
 
-export async function quickEdit(parent: Mcmodder, id: number, classID: number) {
-  let item;
+export async function quickEdit(parent: Mcmodder, id: number, defaultClassID: number, redoID = 0) {
+  const lv: number = parent.configRepository.getProfile("lv");
+  const permission: Permission = parent.configRepository.getProfile("permission");
+  if (!Utils.canSubmitWithoutCaptcha(lv, permission)) {
+    Utils.commonMsg(
+      "当前提交编辑需要验证码，暂无法使用快速编辑功能...（免验证码条件：用户主站等级≥Lv.5 或 已是任意模组编辑员或拥有更高权限）",
+      false,
+    );
+    return;
+  }
+  let data: McmodItemEditorData | undefined;
   try {
-    item = await parent.web.getDetailedItemByID(id, true);
-    if (item === undefined) throw new Error("未获取到资料信息，请检查登录态与资料编辑权限...");
+    data = await parent.web.getItemEditorData(id, redoID);
+    if (data === undefined) throw new Error("未获取到资料信息，请检查登录态与资料编辑权限...");
   } catch (err) {
     Utils.commonMsg(`获取资料详细信息失败... ${err}`, false);
     console.error("[Mcmodder] 获取资料详细信息失败: ", err);
   }
-  if (item === undefined) return;
-  const data = Utils.itemToEditorData(item, classID);
+  if (data === undefined) return;
+  if (!data["class-id"] && defaultClassID) data["class-id"] = defaultClassID.toString();
   openQuickEdit(parent, data);
 }
 
@@ -50,7 +59,7 @@ function openQuickEdit(parent: Mcmodder, data: McmodItemEditorData) {
           </div>
           <div class="modal-body"></div>
           <div class="modal-footer">
-            <span class="text-danger">直接编辑载荷有风险，提交须谨慎！</span>
+            <span class="text-danger">直接编辑载荷有风险，不建议不熟悉百科编辑的新手使用，提交须谨慎！</span>
             <button type="button" class="btn btn-secondary mcmodder-quick-edit-cancel">取消</button>
             <button type="button" class="btn btn-primary mcmodder-quick-edit-submit">提交编辑</button>
           </div>
@@ -131,7 +140,11 @@ function openQuickEdit(parent: Mcmodder, data: McmodItemEditorData) {
       }
       const langMessage = PublicLangData.warning?.inform?.[state];
       const message = langMessage
-        ? `编辑提交失败：${langMessage}（错误码 ${state}）`
+        ? `编辑提交失败：${langMessage}（错误码 ${state}${
+            state === 117
+              ? "，百科免验证码要求：用户主站等级 ≥ Lv.5 或是拥有任意模组的编辑员或更高权限，在此之前无法使用快速提交功能"
+              : ""
+          }）`
         : `编辑提交失败，返回码：${String(rawState)}`;
       form.setSubmitStatus("error", message);
       Utils.commonMsg(message, false);

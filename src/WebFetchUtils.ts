@@ -201,26 +201,78 @@ export class WebFetchUtils {
   }
 
   /**
-   * 按 ID 抓取物品编辑页并解析为 `Item`，未登录或失败返回 undefined。
+   * 按 ID 抓取物品编辑页，未登录或失败返回 undefined。
    *
-   * @param withContent 是否需要保存正文内容
+   * 百科会在访问 `/item/edit/{id}/` 时自动跳转到当前待审项 `/item/edit/{id}-{redoId}/`，
+   * 而访问已失效的 `redoId`（已通过、被他人撤回或不存在）又会跳回 `/item/edit/{id}/`。
+   * 因此这里跟随重定向，并从最终 URL 中解析实际生效的 `redoID`（没有则为 0）。
+   *
+   * @param id 要抓取物品的百科内 ID
+   * @param redoID 指定尝试抓取的待审项 ID；无效时会随站点重定向回基础编辑页
+   * @returns 最终文档及其实际对应的待审项 ID（`redoID` 为 0 表示基础资料本身）
    */
-  async getDetailedItemByID(id: string | number, withContent?: boolean) {
+  async fetchItemEditorDocument(id: string | number, redoID = 0) {
     if (!this.parent.currentUID) return;
     id = Number(id);
+    const redoSuffix = redoID ? `-${redoID}` : "";
     const resp = await this.createRequest(
       {
-        url: `${this.parent.hostname}/item/edit/${id}/`,
+        url: `${this.parent.hostname}/item/edit/${id}${redoSuffix}/`,
         method: "GET",
-        redirect: "manual",
+        redirect: "follow",
       },
       "获取物品详细信息",
     );
     if (resp.status > 300 || !resp.responseXML) {
       return;
     }
-    const doc = $(resp.responseXML);
-    return Utils.parseItemEditorDocument(doc, withContent);
+    let match: RegExpMatchArray | null;
+    try {
+      match = new URL(resp.finalUrl).pathname.match(/\/item\/edit\/\d+(?:-(\d*))?\/?$/);
+    } catch {
+      return;
+    }
+    // 跳转到错误页 / 登录页等非编辑页时视为失败
+    if (!match) return;
+    return { doc: $(resp.responseXML), redoID: Number(match[1]) || 0 };
+  }
+
+  /**
+   * 按 ID 抓取物品编辑页并解析为 `Item`，未登录或失败返回 undefined。
+   */
+  async getDetailedItemByID(
+    id: string | number,
+    options: {
+      /** 要抓取物品的百科内 ID */
+      redoID?: number;
+      /** 是否需要保存正文内容 */
+      withContent?: boolean;
+    } = {},
+  ) {
+    const { redoID, withContent } = options;
+    const result = await this.fetchItemEditorDocument(id, redoID);
+    if (result === undefined) return undefined;
+    return Utils.parseItemEditorDocument(result.doc, withContent);
+  }
+
+  /**
+   * 按 ID 抓取物品编辑页并解析为快速编辑所需的 `McmodItemEditorData`。
+   *
+   * 并不完全等同于 `Utils.itemToEditorData(this.getDetailedItemByID())`，
+   * 而是另外可接受一个要修改的编辑（可能待审核、已退回或已撤回）的 ID。
+   * 如果在本无意抓取待审项时跳转到了一个待审核的编辑，也会将最终生效的编辑 ID 记录到
+   * `McmodItemEditorData["redo-id"]`；若指定的编辑已失效而被重定向回基础编辑页，则记为 `"0"`，
+   * 便于通过快速编辑功能修改正确的编辑或资料。
+   *
+   * 注意：通过此方式获取的编辑信息总是携带正文（`withContent = true`）。
+   */
+  async getItemEditorData(id: string | number, redoID = 0) {
+    const result = await this.fetchItemEditorDocument(id, redoID);
+    if (result === undefined) return undefined;
+    return Utils.parseEditorDataFromItemEditorDocument(result.doc, {
+      redoId: result.redoID,
+      withContent: true,
+    });
   }
 
   /**

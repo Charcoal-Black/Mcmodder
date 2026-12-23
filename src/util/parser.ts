@@ -330,7 +330,11 @@ export function parseBbsProfileDocument($doc: JQuery = $(document)): number | nu
 }
 
 /** 将 `Item` 转换为物品编辑页提交所需的数据结构 */
-export function itemToEditorData(item: Item, defaultClassID: number | null = null) {
+export function itemToEditorData(
+  item: Item,
+  defaultClassID: number | null = null,
+  redoID: number | null = null,
+) {
   const res = { "item-data": {} } as DeepPartial<McmodItemEditorData>;
   const data = res["item-data"]! as Partial<McmodItemEditorInnerData>;
   if (item.id) {
@@ -341,7 +345,7 @@ export function itemToEditorData(item: Item, defaultClassID: number | null = nul
     res["edit-id"] = "0";
   }
   res["class-id"] = (item.classID || defaultClassID)?.toString() ?? "";
-  res["redo-id"] = "0";
+  res["redo-id"] = redoID?.toString() ?? "0";
 
   data["content"] = item.content || "";
   data["name"] = item.name;
@@ -382,7 +386,11 @@ export function parseItemEditorDocument($doc: JQuery = $(document), withContent?
   const res: Item = {
     id: url.abstractIDFromURL(nav.eq(3).attr("href"), "item"),
     classID: Number(headScript[2].slice(12, -1)), // nClassID = '1'
-    itemType: Number(nav.eq(2).attr("href").split("-")[1]?.split(".html")[0] ?? 1),
+    itemType: Number(
+      bodyScript
+        .split("a[data-multi-name='item-data'][data-multi-id='category'][data-multi-value='")[1]
+        ?.split("'")[0] ?? 1,
+    ),
     creativeTabName: headScript[3].slice(19, -1), // strItemTypeName = 'foo'
     smallIcon: headScript[4]?.slice(19, -1), // strItemIcon_32x = 'data:...
     largeIcon: headScript[5]?.slice(20, -1), // // strItemIcon_128x = 'data:...
@@ -403,6 +411,31 @@ export function parseItemEditorDocument($doc: JQuery = $(document), withContent?
   if (generalAlert.length)
     res.generalTo = url.abstractIDFromURL(generalAlert.find("a").attr("href"), "item");
   return res;
+}
+
+/**
+ * 并不完全等同于 `Utils.itemToEditorData(Utils.parseItemEditorDocument())`，
+ * 此函数会保留待审项的 `redoID` 信息（如果有），而上述方式会丢失，不适用于搭配
+ * 快速编辑功能去直接修改待审项信息。
+ *
+ * `redoId` 优先采用调用方传入的值（如从最终重定向 URL 解析出的实际生效值）；
+ * 未传入时回退到编辑页提交按钮上的 `redo-id` 属性。
+ */
+export function parseEditorDataFromItemEditorDocument(
+  $doc: JQuery = $(document),
+  options: {
+    redoId?: number;
+    withContent?: boolean;
+  } = {},
+) {
+  const { redoId, withContent } = options;
+  const item = parseItemEditorDocument($doc, withContent);
+  let resolvedRedoID = redoId;
+  if (resolvedRedoID === undefined) {
+    const parsedRedoID = Number($doc.find("#edit-submit-button").first().attr("redo-id"));
+    resolvedRedoID = Number.isInteger(parsedRedoID) && parsedRedoID > 0 ? parsedRedoID : 0;
+  }
+  return itemToEditorData(item, null, resolvedRedoID);
 }
 
 export function parsePayload(text: string, type?: "3"): McmodItemEditorData;

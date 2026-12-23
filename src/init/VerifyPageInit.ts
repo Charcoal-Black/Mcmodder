@@ -4,6 +4,7 @@ import { Values } from "../Values";
 import { Init } from "./Init";
 import { PreSubmitInit } from "./PreSubmitInit";
 import VerifyRowList from "../vue/components/VerifyRowList.vue";
+import { quickEdit } from "../QuickEdit.ts";
 
 export class VerifyPageInit extends Init {
   canRun() {
@@ -36,12 +37,13 @@ export class VerifyPageInit extends Init {
     if ($("p.empty").length) return;
     // if ($("#mcmodder-verify-search").length) return;
 
+    const verifyTable = $(".table");
+
     // 紧凑式待审列表
     if (this.configs.getSettings("compactedVerifylist")) {
       Utils.addStyle(
         ".table-bordered thead td, .table-bordered thead th {text-align: center; min-width: 3em;} .btn-group-sm > .btn, .btn-sm {padding: .0rem .5rem} .table > tbody > tr > td:nth-child(4) > p {display: inline;} td {text-overflow: ellipsis; overflow: hidden; white-space: nowrap;} .verify-list-list td:nth-child(4) i {width: unset; margin: unset;}",
       );
-      const verifyTable = $(".table");
       const stateLang = Object.entries(PublicLangData.verify_list.state.list);
       const stateIcon = [
         "",
@@ -80,12 +82,14 @@ export class VerifyPageInit extends Init {
           else if (c[0] === PublicLangData.verify_list.time.verifytime) verifyState[2] = h;
           else if (c[0] === PublicLangData.verify_list.reason) verifyState[4] = h;
         });
-        verifyState[3] = entry
+        const opts = entry
           .contents()
           .filter("*:not(p)")
           .toArray()
-          .reduce((a, b) => a + b.outerHTML, "");
-        entry.after(verifyState.reduce((a, b) => `${a}<td>${b ? b : ""}</td>`, "")).remove();
+          .map((e) => e.outerHTML)
+          .join("");
+        verifyState[3] = `<span class="mcmodder-verifylist-opt">${opts}</span>`;
+        entry.after(verifyState.map((e) => `<td>${e ? e : ""}</td>`).join("")).remove();
       });
 
       if (verifyTable.find("thead th").eq(2).text().includes("最后审核时间")) {
@@ -239,14 +243,21 @@ export class VerifyPageInit extends Init {
 
     // 一键催审
     if (this.configs.getSettings("fastUrge")) {
-      // $("div.bd-callout-warning").first().html('审核周期通常在 24 小时以内，有管理员的模组区域审核周期通常在 7 日以内，如逾期未审，<span class="mcmodder-common-dark">可点“一键催审”按钮给重生上强度！！</span> (´・ω・`)');
-      $(
-        '<button id="mcmodder-fast-urge" class="btn btn-dark btn-sm" data-toggle="tooltip" data-html="true" data-original-title="一键对当前列表中可催审的审核项催审！审核项提交 24 小时后可催审，首次催审后每隔 1 小时可再次催审。<br>催审并不会对管理员发送强提醒，但能够使审核项在后台的待审列表中排在更靠前的位置。">一键催审</button>',
+      const fastUrge = $(
+        `<button
+          id="mcmodder-verifylist-fasturge"
+          class="btn btn-dark btn-sm"
+          data-toggle="tooltip"
+          data-html="true"
+          data-original-title="
+            一键对当前列表中可催审的审核项催审！审核项提交 24 小时后可催审，首次催审后每隔 1 小时可再次催审。<br>
+            催审并不会对管理员发送强提醒，但能够使审核项在后台的待审列表中排在更靠前的位置。
+          "
+        >一键催审</button>`,
       )
         .insertBefore(".verify-list-list")
         .click(() => {
-          const b = $("#mcmodder-fast-urge");
-          b.html("一键催审 (处理中...)");
+          fastUrge.html("一键催审 (处理中...)");
           const urgeList = $(".verify-urge-btn")
             .filter((_, e) => e.textContent != "代催")
             .toArray();
@@ -281,14 +292,81 @@ export class VerifyPageInit extends Init {
                 if (verifyList.length > index + 1) {
                   setTimeout(() => doUrge(verifyList[++index]), 3e2);
                   return;
-                } else b.html(`一键催审 (${t}项已处理)`);
+                } else fastUrge.html(`一键催审 (${t}项已处理)`);
               });
           };
           if (verifyList[0]) doUrge(verifyList[0]);
-          else b.html("一键催审 (无可催审项)");
+          else fastUrge.html("一键催审 (无可催审项)");
         });
     }
 
+    const lv: number = this.parent.configRepository.getProfile("lv");
+    const permission: Permission = this.parent.configRepository.getProfile("permission");
+    if (Utils.canSubmitWithoutCaptcha(lv, permission)) {
+      let quickModeEnabled = false;
+      let quickEditButtons: Map<
+        HTMLAnchorElement,
+        {
+          href: string;
+          text: string;
+          clickEvent: () => void;
+        }
+      > | null = null;
+      const quickMode = $(
+        `<button
+          id="mcmodder-verifylist-quickmode"
+          class="btn btn-dark btn-sm"
+          data-toggle="tooltip"
+          data-html="true"
+          data-original-title="将资料类编辑的操作栏内的“再编辑”与“新提交”替换为快速编辑操作。"
+        >开启快速编辑</button>`,
+      )
+        .insertBefore(".verify-list-list")
+        .click(() => {
+          if (quickModeEnabled) {
+            quickModeEnabled = false;
+            quickMode.text("开启快速编辑");
+            quickEditButtons?.forEach(({ href, text, clickEvent }, elem) => {
+              elem.setAttribute("href", href);
+              elem.removeEventListener("click", clickEvent);
+              elem.textContent = text;
+            });
+          } else {
+            quickModeEnabled = true;
+            quickMode.text("关闭快速编辑");
+            if (quickEditButtons === null) {
+              quickEditButtons = new Map();
+              verifyTable.find("a").each((_, elem) => {
+                if (!(elem instanceof HTMLAnchorElement)) return;
+                const text = elem.textContent.trim();
+                if (text !== "再编辑" && text !== "新提交") return;
+                const href = elem.href;
+                const id = href.split("/item/edit/")[1]?.split("/")[0];
+                if (id === undefined) return; // 目前仅支持资料类的快速编辑，对不支持的 URL 直接跳过
+                let editID: number, redoID: number | undefined;
+                if (/^\d+$/.test(id)) editID = Number(id);
+                else if (/^\d+-\d+$/.test(id)) [editID, redoID] = id.split("-").map(Number);
+                quickEditButtons?.set(elem, {
+                  href,
+                  text,
+                  clickEvent: async () => {
+                    elem.setAttribute("disabled", "disabled");
+                    elem.classList.add("disabled");
+                    await quickEdit(this.parent, editID, 0, redoID);
+                    elem.removeAttribute("disabled");
+                    elem.classList.remove("disabled");
+                  },
+                });
+              });
+            }
+            quickEditButtons.forEach(({ text, clickEvent }, elem) => {
+              elem.removeAttribute("href");
+              elem.addEventListener("click", clickEvent);
+              elem.textContent = `快速${text}`;
+            });
+          }
+        });
+    }
     // 更新 swiper
     setTimeout(() => {
       window.dispatchEvent(new Event("resize"));

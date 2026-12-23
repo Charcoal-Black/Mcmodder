@@ -75,6 +75,11 @@ export function hasAdminAccess(permission: Permission) {
   return permission === "editor" || permission === "manager" || permission === "admin";
 }
 
+/** 当前用户是否满足百科免验证码提交编辑的条件：主站等级 ≥ Lv.5 或是任意模组编辑员或更高权限 */
+export function canSubmitWithoutCaptcha(lv: number, permission: Permission) {
+  return lv >= 5 || hasAdminAccess(permission);
+}
+
 /** 当前用户组是否可以进入模组区审核，且可以通过/退回编辑（即并非只是审核助理） */
 export function hasVerifyOperateAccess(permission: Permission) {
   return permission === "manager" || permission === "admin";
