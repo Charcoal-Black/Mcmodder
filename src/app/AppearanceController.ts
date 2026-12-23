@@ -96,7 +96,7 @@ export class AppearanceController {
         $("#item-cover-preview-img").attr("src", Values.assets.nightMode.imagesNone);
       }
       this.parent.echartsUtils.enableNightStyle();
-      $("html").addClass("dark");
+      $("html").addClass("dark").attr("data-theme", "dark");
       this.parent.ueditorFrame.forEach((e) => {
         e.$document?.find("html").addClass("dark");
       });
@@ -110,7 +110,7 @@ export class AppearanceController {
         $("#item-cover-preview-img").attr("src", Values.assets.mcmod.imagesNone);
       }
       this.parent.echartsUtils.disableNightStyle();
-      $("html").removeClass("dark");
+      $("html").removeClass("dark").removeAttr("data-theme");
       this.parent.ueditorFrame.forEach((e) => {
         e.$document?.find("html").removeClass("dark");
       });
