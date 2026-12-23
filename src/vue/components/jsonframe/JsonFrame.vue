@@ -19,15 +19,16 @@
           :range="activeFileMap"
           :on-successful-change="onFileChange"
           class="btn-sm"
-          :disabled="isLoading"
+          :disabled="isFrameLoading"
         />
+        <ViewerModeDropdown :parent="parent" :disabled="isFrameLoading" />
         <template v-for="tool in tools" :key="tool.id">
           <label
             v-if="tool.labelAttr"
             v-show="tool.displayCondition"
             :for="`jsonframe_${id}-${tool.id}`"
             class="btn btn-sm"
-            :class="{ 'btn-danger': tool.dangerMode, disabled: isLoading }"
+            :class="{ 'btn-danger': tool.dangerMode, disabled: isFrameLoading }"
           >
             {{ tool.text }}
             <input
@@ -35,7 +36,7 @@
               :id="`jsonframe_${id}-${tool.id}`"
               type="file"
               accept="application/json"
-              :disabled="isLoading"
+              :disabled="isFrameLoading"
               @change="tool.onClick"
             />
           </label>
@@ -45,7 +46,7 @@
             :id="`jsonframe_${id}-${tool.id}`"
             class="btn btn-sm"
             :class="{ 'btn-danger': tool.dangerMode }"
-            :disabled="isLoading"
+            :disabled="isFrameLoading"
             @click="tool.onClick"
           >
             {{ tool.text }}
@@ -54,12 +55,14 @@
       </div>
     </div>
     <div class="jsonframe-content">
-      <GenericTable
-        ref="table"
+      <GenericViewer
+        ref="viewer"
         :parent="parent"
         :attr="attr"
         :column-options="columnOptions"
         :edit-configs="editConfigs"
+        :card-component="cardComponent"
+        :row-action="rowAction"
         @edit="onEdit"
         @refresh="onRefresh"
       />
@@ -84,20 +87,22 @@ import { IDBRepository } from "../../../jsonframe/repository/IDBRepository.ts";
 import { GMStorageRepository } from "../../../jsonframe/repository/GMStorageRepository";
 import type { AppRepository } from "../../../jsonframe/repository/AppRepository.ts";
 import { Values } from "../../../Values";
-import GenericTable from "../table/GenericTable.vue";
+import GenericViewer from "../viewer/GenericViewer.vue";
+import ViewerModeDropdown from "../viewer/ViewerModeDropdown.vue";
 import type { GenericJsonFrameProps } from "../../../types/props";
 import DropdownMenuInput from "../input/DropdownMenuInput.vue";
+import type { Command } from "../../../table/command/Command.ts";
 
 const props = defineProps<GenericJsonFrameProps<T>>();
 const configs = computed(() => props.parent.configRepository);
 
 const root = useTemplateRef("root");
-const table = useTemplateRef("table");
+const viewer = useTemplateRef("viewer");
 /** 「打开文件」下拉菜单：程序化改值时须经它自己的 `setCurrentValue` 同步显示（见 `reset`） */
 const fileDropdown = useTemplateRef("fileDropdown");
 
-/** 是否正在执行耗时操作（读取 / 写入 / 删除）：期间显示表格自带的加载遮罩，并禁用本组件的全部操作按钮 */
-const isLoading = ref(false);
+/** 是否正在执行耗时操作（读取 / 写入 / 删除）：期间显示视图自带的加载遮罩，并禁用本组件的全部操作按钮 */
+const isFrameLoading = ref(false);
 /** 是否正在读取文件：只用于防止「同时读两次」，保存过程中仍允许重命名 / 删除触发的自动重载 */
 const isReading = ref(false);
 /** 加载态嵌套深度：读写可能互相嵌套（如重命名后自动载入新文件），只有最外层结束时才收起遮罩 */
@@ -191,7 +196,7 @@ onMounted(() => {
   addTool(
     "rename",
     "重命名",
-    () => !!activeFileName.value && !table.value!.unsaved,
+    () => !!activeFileName.value && !viewer.value?.unsaved,
     () => rename(),
   );
   addTool(
@@ -241,7 +246,7 @@ function addTool(
     displayCondition: computed(displayCondition),
     // 按钮 / 文件输入虽然都已置灰，仍在这里兜底：加载期间触发的操作一律忽略
     onClick: (ev) => {
-      if (isLoading.value) return;
+      if (isFrameLoading.value) return;
       return onClick(ev);
     },
     dangerMode,
@@ -339,7 +344,7 @@ function isAvailableFileName(fileName: string) {
 }
 
 function onFileChange(info: InputValidInfo<number>) {
-  if (isLoading.value) return;
+  if (isFrameLoading.value) return;
   if (info.isok) {
     activeFileIndex.value = info.final!;
   }
@@ -400,7 +405,7 @@ function updateLoadingProgress(progress: number) {
   const percent = Math.round(progress * 100);
   if (percent === lastLoadingPercent) return;
   lastLoadingPercent = percent;
-  const bar = table.value?.loadingProgress;
+  const bar = viewer.value?.loadingProgress;
   if (!bar) return;
   bar.setMax(1);
   bar.setProgress(percent / 100);
@@ -416,12 +421,12 @@ function updateLoadingProgress(progress: number) {
  * @param task 实际操作体；抛出的错误原样向上传递，由调用方负责提示
  */
 async function runWithLoading(task: () => Promise<void>) {
-  const tableInstance = table.value!;
+  const viewerInstance = viewer.value!;
   const outermost = loadingDepth === 0;
   loadingDepth++;
-  isLoading.value = true;
+  isFrameLoading.value = true;
   lastLoadingPercent = -1;
-  tableInstance.holdLoading();
+  viewerInstance.holdLoading();
   try {
     // `nextTick` 只刷新 Vue 的 DOM 队列，`sleep(0)` 才让浏览器有机会真正重绘一帧遮罩
     if (outermost) {
@@ -431,8 +436,8 @@ async function runWithLoading(task: () => Promise<void>) {
     await task();
   } finally {
     loadingDepth--;
-    tableInstance.releaseLoading();
-    if (loadingDepth === 0) isLoading.value = false;
+    viewerInstance.releaseLoading();
+    if (loadingDepth === 0) isFrameLoading.value = false;
   }
 }
 
@@ -444,7 +449,7 @@ async function loadJson(fileName: string) {
     await runWithLoading(async () => {
       // 读取可能很慢（IDB 形态还要把图标逐条转回 Base64），期间由进度条汇报读取进度
       const data = await appRepository.read(fileName, updateLoadingProgress);
-      table.value!.setAllData(data ?? []);
+      viewer.value!.setAllData(data ?? []);
       hasRearranged.value = false;
     });
   } finally {
@@ -462,20 +467,20 @@ async function newUnnamedJson() {
 }
 
 async function saveEdit() {
-  if (!table.value!.unsaved) {
+  if (!viewer.value!.unsaved) {
     Utils.commonMsg("当前暂无需要保存的改动...", false);
     return;
   }
   // 先把编辑合并进内容（同步），再带加载态落盘：`saveAll` 内部会刷新表格，
   // 若在它之前开遮罩，就会被 `refreshAll` 的结束动作收掉
-  table.value!.saveAll();
+  viewer.value!.saveAll();
   try {
     await runWithLoading(() =>
-      appRepository.write(activeFileName.value, table.value!.getAllData(), updateLoadingProgress),
+      appRepository.write(activeFileName.value, viewer.value!.getAllData(), updateLoadingProgress),
     );
   } catch (error) {
     // 改动已经合并进表格内容、但本次没落盘：恢复「未保存」标记，让用户可以重试
-    table.value!.markUnsaved();
+    viewer.value!.markUnsaved();
     Utils.commonMsg("保存失败，改动仍保留在当前表格中，请重试...", false);
     console.error("[Mcmodder] 保存 JSON 文件失败: ", error);
     return;
@@ -597,7 +602,7 @@ async function writeWithLoading(fileName: string, data: T[]) {
 function reset() {
   activeFileIndex.value = 0;
   fileDropdown.value?.setCurrentValue(0);
-  table.value!.empty();
+  viewer.value!.empty();
 }
 
 function onStopRearrage() {
@@ -619,8 +624,8 @@ const emit = defineEmits<{
   delete: [filename: string];
 }>();
 
+/** 高层面板操作：宿主组件只通过这些方法读写当前视图，不接触内部表格/卡片实例 */
 defineExpose({
-  table,
   activeFileName,
   appRepository,
   isAvailableFileName,
@@ -629,6 +634,46 @@ defineExpose({
   writeWithLoading,
   addTool,
   onCaughtParseException,
+
+  // 数据与视图操作（代理到内部 GenericViewer）
+  setAllData: (data: TableDataList<T>) => viewer.value!.setAllData(data),
+  getAllData: () => viewer.value!.getAllData(),
+  getData: (index: number) => viewer.value!.getData(index),
+  getRowData: (index: number) => viewer.value!.getRowData(index),
+  getValue: (index: number, key: keyof T) => viewer.value!.getValue(index, key),
+  getAllRowData: () => viewer.value!.getAllRowData(),
+  getEditorData: (index: number, key: keyof T) => viewer.value!.getEditorData(index, key),
+  getEditorRowData: (index: number) => viewer.value!.getEditorRowData(index),
+  getSelection: () => viewer.value!.getSelection(),
+  execute: (command: Command<T>) => viewer.value!.execute(command),
+  undo: () => viewer.value!.undo(),
+  redo: () => viewer.value!.redo(),
+  saveAll: () => viewer.value!.saveAll(),
+  markUnsaved: () => viewer.value!.markUnsaved(),
+  empty: () => viewer.value!.empty(),
+  refreshAll: () => viewer.value!.refreshAll(),
+  showLoading: () => viewer.value!.showLoading(),
+  completeLoading: () => viewer.value!.completeLoading(),
+  holdLoading: () => viewer.value!.holdLoading(),
+  releaseLoading: () => viewer.value!.releaseLoading(),
+  scrollTo: (index: number) => viewer.value!.scrollTo(index),
+  getElementIndex: (target?: EventTarget | Element | JQuery | null) =>
+    viewer.value!.getElementIndex(target),
+  getRowElement: (index: number) => viewer.value!.getRowElement(index),
+  getUnitElement: (index: number, key: string) => viewer.value!.getUnitElement(index, key),
+  addContextMenuItem: (option: ContextMenuItemOption) => viewer.value!.addContextMenuItem(option),
+  get ctx() {
+    return viewer.value!.ctx;
+  },
+  get isLoading() {
+    return viewer.value?.isLoading ?? false;
+  },
+  get unsaved() {
+    return viewer.value?.unsaved ?? false;
+  },
+  get selectedRowCount() {
+    return viewer.value?.selectedRowCount ?? 0;
+  },
 
   // 暂时没有用
   newJson,

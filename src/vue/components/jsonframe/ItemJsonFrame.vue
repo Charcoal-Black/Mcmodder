@@ -8,6 +8,7 @@
     :allowed-keys="Values.assets.storage.keys.mcmodderItemData"
     :column-options="columnOptions"
     :edit-configs="editConfigs"
+    :card-component="ItemCard"
     :attr="{
       class: 'table jsonframe-table',
     }"
@@ -148,6 +149,7 @@ import { Values } from "../../../Values.ts";
 import { BatchCommand } from "../../../table/command/BatchCommand.ts";
 import { EditRowCommand } from "../../../table/command/EditRowCommand.ts";
 import GenericTable from "../table/GenericTable.vue";
+import ItemCard from "../card/ItemCard.vue";
 import Pagination from "../Pagination.vue";
 import type { JsonFrameProps } from "../../../types/props";
 import { ItemIDBRepository } from "../../../jsonframe/repository/ItemIDBRepository.ts";
@@ -326,54 +328,53 @@ onMounted(() => {
   });
 
   const frame = jsonFrame.value!;
-  const table = frame!.table!;
-  table
+  frame
     .addContextMenuItem({
       key: "syncRow",
       text: "从百科同步此行数据",
       displayRule: (e) => {
-        const index = table.getElementIndex(e.target);
+        const index = frame.getElementIndex(e.target);
         return !!(
           index >= 0 &&
-          table.getEditorData(index, "id") &&
+          frame.getEditorData(index, "id") &&
           props.parent.currentUID &&
           manualRequestQueue.isIdle &&
-          !table.isLoading
+          !frame.isLoading
         );
       },
-      callback: (e) => preSyncRow(table.getElementIndex(e.target)),
+      callback: (e) => preSyncRow(frame.getElementIndex(e.target)),
     })
     .addContextMenuItem({
       key: "syncMultipleRow",
       text: "从百科同步所有选中行数据",
       displayRule: (_e) => {
         return !!(
-          table.selectedRowCount > 1 &&
+          frame.selectedRowCount > 1 &&
           props.parent.currentUID &&
           manualRequestQueue.isIdle &&
-          !table.isLoading
+          !frame.isLoading
         );
       },
-      callback: (_e) => preSyncRow(table.getSelection()),
+      callback: (_e) => preSyncRow(frame.getSelection()),
     })
     .addContextMenuItem({
       key: "manualSubmitRow",
       text: "提交此行数据至百科（打开编辑页）",
       displayRule: (e) => {
-        const index = table.getElementIndex(e.target);
-        return !!(index >= 0 && props.parent.currentUID && !table.isLoading);
+        const index = frame.getElementIndex(e.target);
+        return !!(index >= 0 && props.parent.currentUID && !frame.isLoading);
       },
-      callback: (e) => preManualSubmitRow(table.getElementIndex(e.target)),
+      callback: (e) => preManualSubmitRow(frame.getElementIndex(e.target)),
     })
     .addContextMenuItem({
       key: "autoSubmitRow",
       text: "提交此行数据至百科（不打开编辑页）",
       classList: "text-danger",
       displayRule: (e) => {
-        const index = table.getElementIndex(e.target);
-        return !!(index >= 0 && props.parent.currentUID && !table.isLoading);
+        const index = frame.getElementIndex(e.target);
+        return !!(index >= 0 && props.parent.currentUID && !frame.isLoading);
       },
-      callback: (e) => autoSubmitRow(table.getElementIndex(e.target)),
+      callback: (e) => autoSubmitRow(frame.getElementIndex(e.target)),
     })
     .addContextMenuItem({
       key: "autoSubmitMultipleRow",
@@ -381,13 +382,13 @@ onMounted(() => {
       classList: "text-danger",
       displayRule: (_e) => {
         return !!(
-          table.selectedRowCount > 1 &&
+          frame.selectedRowCount > 1 &&
           props.parent.currentUID &&
           submitRequestQueue?.isIdle &&
-          !table.isLoading
+          !frame.isLoading
         );
       },
-      callback: (_e) => autoSubmitRow(table.getSelection()),
+      callback: (_e) => autoSubmitRow(frame.getSelection()),
     });
 
   jsonFrame.value!.addTool(
@@ -411,7 +412,7 @@ onMounted(() => {
   jsonFrame.value!.addTool(
     "submitedit",
     "提交所有改动至百科",
-    () => !!(frame.activeFileName && table.unsaved),
+    () => !!(frame.activeFileName && frame.unsaved),
     () => onSubmitEdit(),
     true,
   );
@@ -985,15 +986,15 @@ async function syncRow(selection: TableRowSelection) {
   const length = selection.length;
   const itemList: Item[] = new Array(length);
   for (const i in selection) {
-    itemList[i] = Utils.simpleDeepCopy(jsonFrame.value!.table!.getEditorRowData(selection[i]));
+    itemList[i] = Utils.simpleDeepCopy(jsonFrame.value!.getEditorRowData(selection[i]));
   }
   await manualRequestQueue.run(itemList);
-  const ctx = jsonFrame.value!.table!.ctx;
+  const ctx = jsonFrame.value!.ctx;
   const batch = new BatchCommand(ctx);
   for (const i in itemList) {
     batch.push(new EditRowCommand(ctx, selection[i], itemList[i]));
   }
-  jsonFrame.value!.table!.execute(batch);
+  jsonFrame.value!.execute(batch);
 }
 
 async function inquireClassID() {
@@ -1020,7 +1021,7 @@ async function inquireClassID() {
 }
 
 async function preManualSubmitRow(index: number) {
-  const data = jsonFrame.value!.table!.getData(index);
+  const data = jsonFrame.value!.getData(index);
   if (data.id) {
     manualSubmitRow(`${props.parent.hostname}/item/edit/${data.id}/`, index);
     return;
@@ -1035,7 +1036,7 @@ async function preManualSubmitRow(index: number) {
 }
 
 function manualSubmitRow(url: string, index: number) {
-  const data = convertToImportableFormat(jsonFrame.value!.table!.getData(index));
+  const data = convertToImportableFormat(jsonFrame.value!.getData(index));
   const interactID = props.parent.configRepository.setInteract(JSON.stringify(data));
   GM_openInTab(`${url}?i=${interactID}`);
 }
@@ -1055,7 +1056,7 @@ async function onSubmitEdit() {
     return;
   }
   const editedRows =
-    jsonFrame.value?.table
+    jsonFrame.value
       ?.getAllRowData()
       .filter((row) => row.edited && Object.keys(row.edited).length > 0) ?? [];
   if (editedRows.length < 1) {
@@ -1068,7 +1069,7 @@ async function onSubmitEdit() {
 async function autoSubmitRow(selection: Arrayable<number>) {
   selection = ensureArray(selection);
   const items = selection.map((index) =>
-    Utils.simpleDeepCopy(jsonFrame.value!.table!.getData(selection[index])),
+    Utils.simpleDeepCopy(jsonFrame.value!.getData(selection[index])),
   );
   let defaultClassID = null;
   if (items.some((item) => !item.classID)) {
@@ -1193,7 +1194,7 @@ function exportJson(fileName: string) {
 
 function onCommonExportClick() {
   const content: string[] = [];
-  jsonFrame.value!.table!.getAllData().forEach((e) => {
+  jsonFrame.value!.getAllData().forEach((e) => {
     content.push(JSON.stringify(convertToImportableFormat(e)));
   });
   Utils.saveFile(jsonFrame.value!.activeFileName, `${content.join("\r\n")}\r\n`);
@@ -1202,7 +1203,7 @@ function onCommonExportClick() {
 
 function onFullExportClick() {
   const content: string[] = [];
-  jsonFrame.value!.table!.getAllData().forEach((entry) => {
+  jsonFrame.value!.getAllData().forEach((entry) => {
     content.push(JSON.stringify(entry));
   });
   Utils.saveFile(jsonFrame.value!.activeFileName, `${content.join("\r\n")}\r\n`);

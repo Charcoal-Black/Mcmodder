@@ -18,6 +18,14 @@ export interface TableProps<T extends TableAcceptable> {
   attr?: object;
   columnOptions: ColumnOptionsInitializer<T>;
   editConfigs?: EditOptionsInitializer<T>;
+  /** 外部共享的数据工作区；缺省时组件自建 */
+  workspace?: import("../table/DataWorkspace").DataWorkspace<T>;
+  /** 是否渲染组件自带的加载遮罩；由 Viewer 编排时提升到 Viewer 层 */
+  overlay?: boolean;
+  /** 表格视图当前是否处于激活态（卡片视图下停用虚拟滚动） */
+  active?: boolean;
+  /** 额外渲染一列表格行操作；缺省不渲染 */
+  rowAction?: import("./table").TableRowAction;
 }
 
 export interface ConfigResourceFileListInteractorProps<K extends keyof AppStorage> {
@@ -41,11 +49,20 @@ export interface JsonFrameProps {
   parent: import("../Mcmodder").Mcmodder;
 }
 
-export interface GenericJsonFrameProps<T extends TableAcceptable>
-  extends JsonFrameProps, TableProps<T> {
+export interface GenericJsonFrameProps<T extends TableAcceptable> extends JsonFrameProps {
   configName: KeysOfType<Required<AppStorage>, Record<string, object[]>>;
   allowedKeys: readonly string[];
   indexedKeys: readonly string[];
+  /** 透传到根 DOM 节点的附加属性（如 class/style）。 */
+  attr?: object;
+  /** 列初始化表：键 = 展示列名，值为表头文案或 `[表头文案, 展示规则]`。 */
+  columnOptions: ColumnOptionsInitializer<T>;
+  /** 编辑初始化表：声明每个展示列是否可编辑及编辑控件形态；缺省时整表只读。 */
+  editConfigs?: EditOptionsInitializer<T>;
+  /** 卡片视图使用的具体卡片主体组件；缺省使用通用字段卡片 */
+  cardComponent?: import("vue").Component;
+  /** 额外行操作（表格操作列 + 卡片按钮），由 Viewer 统一触发 */
+  rowAction?: import("./table").ViewerRowAction<T>;
   opts?: {
     gmStorageRepo?: () => import("../jsonframe/repository/GMStorageRepository").GMStorageRepository<T>;
     idbRepo?: () => import("../jsonframe/repository/IDBRepository").IDBRepository<T>;
@@ -322,4 +339,18 @@ export interface ConfigMatchRanges {
   title?: [number, number][];
   /** 介绍的命中区间（介绍中的排版标签不占位，故偏移以剔除标签后的纯文本为准） */
   description?: [number, number][];
+}
+
+/** 通用数据浏览/编辑视图（`GenericViewer`）的 props */
+export interface ViewerProps<T extends TableAcceptable> {
+  parent: import("../Mcmodder").Mcmodder;
+  attr?: object;
+  columnOptions: ColumnOptionsInitializer<T>;
+  editConfigs?: EditOptionsInitializer<T>;
+  /** 指定展示视图；缺省跟随全局设置 `jsonViewMode` */
+  viewMode?: import("./table").TableViewMode;
+  /** 卡片视图使用的具体卡片主体组件；缺省使用通用字段卡片 */
+  cardComponent?: import("vue").Component;
+  /** 额外行操作（表格操作列 + 卡片按钮），由 Viewer 统一触发 */
+  rowAction?: import("./table").ViewerRowAction<T>;
 }

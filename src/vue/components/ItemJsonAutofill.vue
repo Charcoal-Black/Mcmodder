@@ -46,8 +46,14 @@
         </div>
       </div> -->
       <div class="mcmodder-interpolate-container" :class="searchResultExpanded ? '' : 'collapsed'">
-        <div class="mcmodder-json-search-result jsonframe-content" @click="onSelectRow">
-          <GenericTable ref="searchResultTableRef" :parent="parent" :column-options="columns" />
+        <div class="mcmodder-json-search-result jsonframe-content">
+          <GenericViewer
+            ref="searchResultViewerRef"
+            :parent="parent"
+            :column-options="columns"
+            :card-component="ItemCard"
+            :row-action="rowAction"
+          />
         </div>
       </div>
     </li>
@@ -58,7 +64,9 @@
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watchEffect } from "vue";
 import { Utils } from "../../Utils";
 import type { Values } from "../../Values";
-import GenericTable from "./table/GenericTable.vue";
+import GenericViewer from "./viewer/GenericViewer.vue";
+import ItemCard from "./card/ItemCard.vue";
+import type { ViewerRowAction } from "../../types/table";
 import type { Mcmodder } from "../../Mcmodder.ts";
 import { ItemIDBRepository } from "../../jsonframe/repository/ItemIDBRepository.ts";
 import { ItemGMStorageRepository } from "../../jsonframe/repository/ItemGMStorageRepository.ts";
@@ -158,17 +166,17 @@ interface SearchRow extends Item {
 type ItemRepositoryImpl = ItemIDBRepository | ItemGMStorageRepository;
 
 const configs = computed(() => parent.value.configRepository);
-const searchResultTableRef = useTemplateRef("searchResultTableRef");
-const columns = computed(
-  () =>
-    ({
-      ...TableUtils.itemColumns(configs.value),
-      opts: [
-        "操作",
-        (_, __) => `<a class="mcmodder-json-autofill-selectrow" href="javascript:void(0)">填充</a>`,
-      ],
-    }) satisfies ColumnOptionsInitializer<Item>,
-);
+const searchResultViewerRef = useTemplateRef("searchResultViewerRef");
+const columns = computed(() => TableUtils.itemColumns(configs.value));
+
+/** 检索结果行操作：在表格显示为操作列、在卡片显示为「填充」按钮 */
+const rowAction: ViewerRowAction<Item> = {
+  title: "操作",
+  label: "填充",
+  onClick: (row) => {
+    void onFillSearchRow(row);
+  },
+};
 
 const isSearching = ref(false);
 const searchResultExpanded = ref(false);
@@ -234,8 +242,8 @@ async function onSearchJson() {
 
   isSearching.value = true;
   searchResultExpanded.value = true;
-  const table = searchResultTableRef.value;
-  table?.holdLoading();
+  const viewer = searchResultViewerRef.value;
+  viewer?.holdLoading();
   let repository: ItemRepositoryImpl | undefined;
   try {
     const idbEnabled = configs.value.getSettings("itemRepository");
@@ -257,7 +265,7 @@ async function onSearchJson() {
       ranked.length && repository instanceof ItemIDBRepository
         ? ((await repository.readByItems(ranked as IndexedType<Item, number>[])) as SearchRow[])
         : ranked;
-    table?.setAllData(rows);
+    viewer?.setAllData(rows);
     closeRepository(searchRepository);
     searchRepository = repository;
     repository = undefined;
@@ -273,30 +281,19 @@ async function onSearchJson() {
     closeRepository(repository);
   } finally {
     isSearching.value = false;
-    table?.releaseLoading();
+    viewer?.releaseLoading();
   }
 }
 
-async function onSelectRow(ev: MouseEvent) {
-  if (!(ev.target instanceof Element)) return;
-  const trigger = ev.target.closest<HTMLElement>(".mcmodder-json-autofill-selectrow");
-  if (!trigger) return;
-  ev.preventDefault();
-
-  const table = searchResultTableRef.value;
-  if (!table) return;
-  const index = table.getElementIndex(trigger);
-  if (index < 0) return;
-  const row = table.getData(index) as SearchRow | undefined;
-  if (!row) return;
-
+async function onFillSearchRow(row: Item) {
+  const searchRow = row as SearchRow;
   let item: Item = row;
   try {
-    if (searchRepository && row._primaryKey !== undefined) {
+    if (searchRepository && searchRow._primaryKey !== undefined) {
       const [fullItem] =
         searchRepository instanceof ItemIDBRepository
-          ? await searchRepository.readByPrimaryKeys([row._primaryKey as number])
-          : await searchRepository.readByPrimaryKeys([String(row._primaryKey)]);
+          ? await searchRepository.readByPrimaryKeys([searchRow._primaryKey as number])
+          : await searchRepository.readByPrimaryKeys([String(searchRow._primaryKey)]);
       if (fullItem) item = fullItem;
     }
   } catch (error) {

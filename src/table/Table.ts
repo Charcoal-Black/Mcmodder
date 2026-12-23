@@ -105,6 +105,15 @@ export class TableUtils {
     };
   }
 
+  /** 把整张 `ColumnOptionsInitializer<T>` 归一化为 `ColumnOptions<T>` */
+  static parseColumnOptions<T>(config: ColumnOptionsInitializer<T>): ColumnOptions<T> {
+    const result: Partial<ColumnOptions<T>> = {};
+    Object.entries(config).forEach(([key, value]) => {
+      result[key] = TableUtils.parseColumnOptionsInitializer(value);
+    });
+    return result as ColumnOptions<T>;
+  }
+
   static itemColumns = (configs: ConfigRepository) =>
     ({
       itemType: [

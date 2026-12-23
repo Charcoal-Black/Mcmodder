@@ -104,6 +104,7 @@ type AdvancementProgression = import("./models").AdvancementProgression;
 type VerifyContent = import("./models").VerifyContent;
 type VerifyCheckResult = import("./models").VerifyCheckResult;
 type TableAcceptable = import("./table").TableAcceptable;
+type TableViewMode = import("./table").TableViewMode;
 type ColumnOption<T> = import("./table").ColumnOption<T>;
 type ColumnOptions<T> = import("./table").ColumnOptions<T>;
 type ColumnOptionInitializer<T> = import("./table").ColumnOptionInitializer<T>;

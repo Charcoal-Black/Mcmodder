@@ -8,6 +8,7 @@
     :allowed-keys="Values.assets.storage.keys.mcmodderRecipeData"
     :column-options="columnOptions"
     :edit-configs="editConfigs"
+    :card-component="RecipeCard"
     :attr="{
       class: 'table jsonframe-table',
     }"
@@ -35,6 +36,7 @@ import { ItemDisplay } from "../../../widget/ItemDisplay.ts";
 import Collapsible from "../Collapsible.vue";
 import GenericTable from "../table/GenericTable.vue";
 import JsonFrame from "./JsonFrame.vue";
+import RecipeCard from "../card/RecipeCard.vue";
 import { Values } from "../../../Values.ts";
 import { Utils } from "../../../Utils.ts";
 import type { JsonFrameProps } from "../../../types/props";
@@ -131,7 +133,7 @@ function updateGuiBound() {
 
 function getCurrentGuiSet() {
   const set = new Set<string>();
-  jsonFrame.value!.table!.getAllData().forEach((recipe) => {
+  jsonFrame.value!.getAllData().forEach((recipe) => {
     if (recipe.gui_id) {
       set!.add(recipe.gui_id);
     }

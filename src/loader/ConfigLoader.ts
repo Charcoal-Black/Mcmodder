@@ -994,6 +994,15 @@ export const settings = [
             range: { 0: "脚本存储", 1: "IndexedDB (推荐)" },
             visible: (ctx) => ctx.configs.getSettings("enableJsonHelper"),
           },
+          {
+            id: "jsonViewMode",
+            title: "JSON显示视图",
+            description: "选择 JSON 管理页面的展示方式：表格视图或卡片视图。",
+            type: "dropdownMenu",
+            value: 0,
+            range: { 0: "表格视图", 1: "卡片视图" },
+            visible: (ctx) => ctx.configs.getSettings("enableJsonHelper"),
+          },
         ],
       },
       {

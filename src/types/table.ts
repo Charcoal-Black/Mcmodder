@@ -3,6 +3,24 @@
 // eslint-disable-next-line
 export type TableAcceptable = Record<string, any>;
 
+/** 通用数据视图的展示模式：表格视图或卡片视图 */
+export type TableViewMode = "table" | "card";
+
+/** 表格视图可用的行操作列描述（实际点击由宿主转发 `row-action` 事件处理） */
+export interface TableRowAction {
+  /** 操作列标题 */
+  title: string;
+  /** 操作链接/按钮文案 */
+  label: string;
+}
+
+/** Viewer 的行操作：在通用行操作描述之上附带点击回调 */
+export interface ViewerRowAction<
+  T extends TableAcceptable = TableAcceptable,
+> extends TableRowAction {
+  onClick: (row: T, index: number) => void;
+}
+
 /** 单列配置：`name` 是表头文案；`displayRule` 决定该展示列如何把（可能多个）字段渲染成 HTML/文本 */
 export interface ColumnOption<T> {
   readonly name: string;

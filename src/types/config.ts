@@ -180,6 +180,8 @@ export interface Settings {
   enableStructureEditor: boolean;
   enableJsonHelper: boolean;
   itemRepository: 0 | 1;
+  /** JSON 管理页面的展示视图：0 = 表格视图，1 = 卡片视图 */
+  jsonViewMode: 0 | 1;
   minimumRequestInterval: number;
   requestMonitorPosition: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
   lieqi: boolean;

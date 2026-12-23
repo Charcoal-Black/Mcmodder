@@ -1585,6 +1585,7 @@ div.mcmodder-text-result {
 .mcmodder-almanacs .good,
 .mcmodder-almanacs .bad,
 .mcmodder-multicompare-item,
+.mcmodder-jsoncard,
 .sl-state-block,
 .header-right .header-search form,
 .form-control,
@@ -3039,18 +3040,21 @@ html.dark .mcmodder-table-pointerover-tr > .mcmodder-table-pointerover-td {
   margin: 0 var(--mcmodder-width-padding-3);
   position: relative;
 }
-.mcmodder-interpolate-container {
+.mcmodder-interpolate-container,
+.mcmodder-interpolate-details > :not(summary) {
   display: grid;
   grid-template-rows: 1fr;
   transition:
     grid-template-rows 0.3s ease,
     margin-top 0.3s ease;
 }
-.mcmodder-interpolate-container.collapsed {
+.mcmodder-interpolate-container.collapsed,
+.mcmodder-interpolate-details:not([open]) > :not(summary) {
   grid-template-rows: 0fr;
   margin-top: 0;
 }
-.mcmodder-interpolate-container > * {
+.mcmodder-interpolate-container > *,
+.mcmodder-interpolate-details > :not(summary) > * {
   transition:
     margin-top 0.3s ease,
     margin-bottom 0.3s ease,
@@ -3062,7 +3066,8 @@ html.dark .mcmodder-table-pointerover-tr > .mcmodder-table-pointerover-td {
   min-height: 0;
   overflow-y: clip;
 }
-.mcmodder-interpolate-container.collapsed > * {
+.mcmodder-interpolate-container.collapsed > *,
+.mcmodder-interpolate-details:not([open]) > *:not(summary) {
   margin-top: 0;
   margin-bottom: 0;
   padding-top: 0;
