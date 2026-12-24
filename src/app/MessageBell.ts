@@ -51,7 +51,11 @@ export class MessageBell {
     GM_openInTab(`${this.parent.hostname}/message/`, { active: true });
     this.siteCount = 0;
     this.notifyUnreadMessage(0);
-    // 表态消息同样清空未读并确认提醒
+    // 表态消息同样清空未读并确认提醒；SDK 尚未就绪时等客户端创建后再执行
+    this.parent.supabaseUtils.onClientReady(() => this.clearAttitudeUnread());
+  }
+
+  private clearAttitudeUnread() {
     void this.parent.attitudeSystem
       .markAllRead()
       .then(() => this.parent.attitudeSystem.acknowledgeNew())

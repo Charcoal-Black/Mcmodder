@@ -120,12 +120,12 @@ export class StyleLoader {
    */
   static async run(parent: Mcmodder) {
     const configs = parent.configRepository;
-    const module = import.meta.glob("../css/*.css", {
+    const mods = import.meta.glob("../css/*.css", {
       query: "?raw",
+      import: "default",
       eager: true,
     });
-    const mods = module as Record<string, { default: string }>;
-    const importCSS = (name: string) => mods[`../css/${name}.css`].default;
+    const importCSS = (name: string) => mods[`../css/${name}.css`];
 
     const baseCss = importCSS("base");
     const mcmodderUICss = importCSS("mcmodderUI");

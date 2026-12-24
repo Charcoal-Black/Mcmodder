@@ -31,8 +31,7 @@
             color: '#000',
             margin: `${slot.y + 32}px 0 0 ${slot.x + 32}px`,
           }"
-          >{{ count(slot.count) }}</span
-        ><span
+          >{{ count(slot.count) }}</span><span
           v-if="slot.count > 1"
           class="table_num"
           :style="{

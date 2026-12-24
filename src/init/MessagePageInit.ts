@@ -24,6 +24,7 @@ export class MessageInit extends Init {
   private refreshTimer?: number;
   private inboxSignature = "";
   private inboxFetching = false;
+  private attitudeStarted = false;
   /** 黑名单预隐藏样式表的 id，便于多次调用时去重 */
   private static readonly BL_STYLE_ID = "mcmodder-blacklist-css";
   /** 已就地替换的条目标记，避免重复处理 */
@@ -54,7 +55,16 @@ export class MessageInit extends Init {
       });
     }
 
-    if (!this.attitude.enabled) return;
+    if (!this.attitude.enabled) {
+      this.parent.supabaseUtils.onClientReady(() => this.startAttitude());
+      return;
+    }
+    this.startAttitude();
+  }
+
+  private startAttitude() {
+    if (this.attitudeStarted || !this.attitude.enabled) return;
+    this.attitudeStarted = true;
     this.scheduleRefresh();
 
     // 进消息中心即视为已看到提醒：页头红点归零

@@ -37,33 +37,14 @@ export interface UserscriptMeta {
   requires: string[];
 }
 
-/**
- * `@require` 里的 CDN 库 → `node_modules` 内的本地副本。
- *
- * 产物只在 `})(TurndownService, supabase);` 这一处把两个库当实参传入，且分别在
- * 「HTML 转 Markdown」「云端请求」时才真正被调用，所以默认可以用占位函数顶替；
- * 需要测到这些路径时再内联真库（离线、确定性都比拉 CDN 好）。
- *
- * `three` 在产物里没有裸引用（0.184 已不再提供 UMD 全局构建），故不列在这里。
- */
-const LOCAL_LIBRARIES: Array<{ pattern: RegExp; path: string }> = [
-  { pattern: /\/turndown\//, path: "node_modules/turndown/dist/turndown.js" },
-  {
-    pattern: /@supabase\/supabase-js/,
-    path: "node_modules/@supabase/supabase-js/dist/umd/supabase.js",
-  },
-  { pattern: /\/opentype\.js\//, path: "node_modules/opentype.js/dist/opentype.min.js" },
-];
-
 /** 默认关闭的联网 / 云端开关，避免用例在无关页面上真发请求 */
 const DEFAULT_SETTINGS: Record<string, unknown> = {
-  useSupabase: false,
+  useSupabase_v2: false,
   fetchCustomSplashes: false,
 };
 
 let cachedSource: string | undefined;
 
-/** 读取并缓存构建产物 */
 function bundleSource(): string {
   if (cachedSource === undefined) {
     if (!existsSync(BUNDLE_PATH)) {
@@ -135,8 +116,6 @@ export interface UserscriptOptions {
   seed?: Record<string, unknown>;
   /** 便捷入口：合并进 `mcmodderSettings` 的字段 */
   settings?: Record<string, unknown>;
-  /** 内联 `node_modules` 里的真库（turndown / supabase），默认用会抛错的占位 */
-  realLibs?: boolean;
   /** 忽略 `@match` / `@exclude` 判定，强制在所有页面注入（默认遵循真实规则） */
   ignoreMatch?: boolean;
 }
@@ -279,22 +258,6 @@ function buildInjectedScript(
   /* main world 里 unsafeWindow 就是 window 本身 */
   window.unsafeWindow = window;
 
-  /*
-   * 产物末尾是 \`})(TurndownService, supabase);\` —— 这两个是**裸标识符**，
-   * 未定义会让整段脚本在入口处 ReferenceError、静默不启动。
-   * 先占位；realLibs 打开时由内联的 UMD 覆盖掉。
-   */
-  window.TurndownService =
-    window.TurndownService ||
-    function TurndownService() {
-      throw new Error("[e2e] turndown 未内联，请设置 realLibs: true");
-    };
-  window.supabase = window.supabase || {
-    createClient() {
-      throw new Error("[e2e] supabase 未内联，请设置 realLibs: true");
-    },
-  };
-
   /* GM_xmlhttpRequest */
   const aborted = new Set();
   let sequence = 0;
@@ -409,7 +372,7 @@ function buildInjectedScript(
   /* 脚本体 */
   /*
    * 时机问题：\`addInitScript\` 的求值时刻早于 Tampermonkey 的 document-start —— 此时
-   * \`document.documentElement\` 还是 null，产物顶部的 importCSS 会因
+   * \`document.documentElement\` 还是 null，产物入口的样式注入会因
    * \`(document.head || document.documentElement).appendChild\` 直接抛 TypeError、整段脚本夭折。
    * 所以盯住 <html> 出现后再求值：实测回调仍早于 <head> 里的内联脚本，与 document-start 等价。
    */
@@ -441,22 +404,6 @@ ${bundle}
 })();`;
 }
 
-/** 读出需要内联的本地库源码（缺哪个跳哪个） */
-function localLibrarySources(meta: UserscriptMeta): string[] {
-  const sources: string[] = [];
-  for (const required of meta.requires) {
-    const library = LOCAL_LIBRARIES.find((entry) => entry.pattern.test(required));
-    if (!library) continue;
-    const path = resolve(REPO_ROOT, library.path);
-    if (!existsSync(path)) {
-      console.warn(`[e2e] 找不到 ${library.path}，跳过内联 ${required}`);
-      continue;
-    }
-    sources.push(readFileSync(path, "utf8"));
-  }
-  return sources;
-}
-
 /**
  * 在 context 上注册用户脚本注入。
  *
@@ -470,11 +417,8 @@ export async function installUserscript(
 ): Promise<UserscriptMeta> {
   const source = bundleSource();
   const meta = parseUserscriptMeta(source);
-  const parts: string[] = [];
+  const script = buildInjectedScript(meta, { ...options, seed: buildSeed(options) }, source);
 
-  if (options.realLibs) parts.push(...localLibrarySources(meta));
-  parts.push(buildInjectedScript(meta, { ...options, seed: buildSeed(options) }, source));
-
-  await context.addInitScript({ content: parts.join("\n;\n") });
+  await context.addInitScript({ content: script });
   return meta;
 }

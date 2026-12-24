@@ -401,25 +401,23 @@ export class EditorInit extends Init {
                 .addClass("badge mcmodder-editor-link")
                 .click(() => link.run());
             });
-          if (/*/正文介绍中含有疑似.+的/.test(warningContent)*/ true) {
-            $(c)
-              .find("b")
-              .each((_, b) => {
-                b.textContent.split(", ").forEach((text) => {
-                  const link = new EditorAlertTextLink(
-                    this.getEditor(),
-                    [],
-                    (c) => EditorAlertLink.replaceText(c, text),
-                    text,
-                  );
-                  link.modifier(c as HTMLElement);
-                  $(c)
-                    .find("a:not(.mcmodder-editor-link)")
-                    .addClass("badge mcmodder-editor-link")
-                    .click(() => link.run());
-                });
+          $(c)
+            .find("b")
+            .each((_, b) => {
+              b.textContent.split(", ").forEach((text) => {
+                const link = new EditorAlertTextLink(
+                  this.getEditor(),
+                  [],
+                  (c) => EditorAlertLink.replaceText(c, text),
+                  text,
+                );
+                link.modifier(c as HTMLElement);
+                $(c)
+                  .find("a:not(.mcmodder-editor-link)")
+                  .addClass("badge mcmodder-editor-link")
+                  .click(() => link.run());
               });
-          }
+            });
         });
 
         if (

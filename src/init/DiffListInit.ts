@@ -134,7 +134,7 @@ export class DiffListInit extends Init {
             if (textA !== undefined && textB !== undefined) {
               const container = block.find(".mcmodder-multicompare-text").get(0);
               if (container) {
-                const app = createApp(TextComparator, { textA, textB });
+                const app = createApp(TextComparator, { parent: this.parent, textA, textB });
                 app.mount(container);
                 this.comparatorApps.push(app);
               }

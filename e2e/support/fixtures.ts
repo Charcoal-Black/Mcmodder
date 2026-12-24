@@ -8,7 +8,7 @@ import {
 } from "./gmxhr";
 import { installUserscript, type UserscriptMeta, type UserscriptOptions } from "./userscript";
 
-/** 产物（bundle）已在文档中求值的标志：`importCSS` 在 IIFE 顶部同步写入的样式表 */
+/** 产物（bundle）已在文档中求值的标志：入口同步写入的 Vue 组件样式表 */
 const BUNDLE_MARKER = "style[data-mcmodder-vue-css]";
 
 export interface McmodderFixtures {
@@ -51,13 +51,12 @@ export { expect };
  */
 export async function waitForUserscriptBoot(page: Page, timeout = 15_000) {
   await page.waitForFunction(
-    (selector) => document.querySelector(selector) !== null,
+    (selector) =>
+      document.querySelector(selector) !== null &&
+      document.getElementById("mcmodder-splash-screen") === null,
     BUNDLE_MARKER,
     { timeout },
   );
-  await page.waitForFunction(() => document.getElementById("mcmodder-splash-screen") === null, {
-    timeout,
-  });
 }
 
 /** 构造一个被 mock 的 GM 响应 */

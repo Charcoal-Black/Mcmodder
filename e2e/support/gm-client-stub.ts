@@ -50,7 +50,7 @@ export const GM_info = {
  * 渲染页里没有油猴沙箱，页面 window 本身就是「所有 window」。
  *
  * 这两者由 `src/supabase/SupabaseUtils.ts` 在运行期读取，模块求值时用不到，
- * 但 Rollup 要求别名模块必须真的有这个导出，否则打包直接失败。
+ * 但打包器要求别名模块必须真的有这个导出，否则打包直接失败。
  */
 export const monkeyWindow = globalThis;
 export const unsafeWindow = globalThis;

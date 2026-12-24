@@ -2,8 +2,7 @@
   <template v-for="(entry, index) in flattened" :key="index">
     <template v-if="entry.type === 'link'">
       <a :href="`//www.mcmod.cn/author/${entry.id}.html`" target="_blank" class="text-dark">
-        <b>{{ entry.data.names[0] }}</b
-        ><template v-if="entry.nameList.length > 0">
+        <b>{{ entry.data.names[0] }}</b><template v-if="entry.nameList.length > 0">
           - <i class="text-muted">{{ entry.nameList.join(" / ") }}</i></template
         >
       </a>

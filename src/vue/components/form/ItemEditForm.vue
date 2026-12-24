@@ -55,7 +55,12 @@
         <p v-if="compareRaw === initialRaw" class="mcmodder-quick-edit-compare-empty text-muted">
           当前内容与初始载荷一致，暂无差异~
         </p>
-        <TextComparator :text-a="initialRaw" :text-b="compareRaw" :z-index="1051" />
+        <TextComparator
+          :parent="parent"
+          :text-a="initialRaw"
+          :text-b="compareRaw"
+          :z-index="1051"
+        />
       </div>
     </div>
     <ItemJsonAutofill :parent="parent" :editor-data="editorData" @auto-fill="onAutoFill" />

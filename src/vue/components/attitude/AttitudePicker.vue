@@ -108,8 +108,10 @@
 
 <script setup lang="ts">
 import { ref, watch, nextTick, useTemplateRef, shallowRef, computed } from "vue";
-import Picker from "emoji-picker-element/picker.js";
-import zhCN from "emoji-picker-element/i18n/zh_CN.js";
+import type { Mcmodder } from "../../../Mcmodder";
+import type Picker from "emoji-picker-element/picker.js";
+import type zhCN from "emoji-picker-element/i18n/zh_CN.js";
+import { importCdnModule } from "../../../util/cdnAsset";
 import { Values } from "../../../Values";
 import type { ConfigRepository } from "../../../config/ConfigRepository.ts";
 import { AttitudeSystem } from "../../../attitude/AttitudeSystem";
@@ -334,6 +336,40 @@ function updateIndicator() {
 }
 
 let pickerEl: HTMLElement | undefined;
+const CDN_HOSTS = [
+  "https://cdn.jsdelivr.net.cn/npm",
+  "https://cdn.jsdelivr.net/npm",
+  "https://fastly.jsdelivr.net/npm",
+];
+const PICKER_URLS = CDN_HOSTS.map((host) => `${host}/emoji-picker-element@1.30.2/picker.js/+esm`);
+const ZH_CN_URLS = CDN_HOSTS.map(
+  (host) => `${host}/emoji-picker-element@1.30.2/i18n/zh_CN.js/+esm`,
+);
+type PickerModule = { default: typeof Picker };
+type ZhCNModule = { default: typeof zhCN };
+let pickerLibPromise: Promise<[PickerModule, ZhCNModule]> | undefined;
+
+function loadPickerLib(parent: Mcmodder) {
+  return (pickerLibPromise ??= Promise.all([
+    importCdnModule<PickerModule>({
+      key: "emoji-picker-element@1.30.2/picker.js/+esm",
+      urls: PICKER_URLS,
+      parent,
+      validate: (code) => code.length > 20_000 && code.includes("rescueElementPrototype"),
+      message: "加载表情选择器",
+    }),
+    importCdnModule<ZhCNModule>({
+      key: "emoji-picker-element@1.30.2/i18n/zh_CN.js/+esm",
+      urls: ZH_CN_URLS,
+      parent,
+      validate: (code) => code.length > 1_000 && code.includes("categories"),
+      message: "加载表情选择器语言包",
+    }),
+  ]).catch((error) => {
+    pickerLibPromise = undefined;
+    throw error;
+  }));
+}
 
 /** 库的自定义类别分组 id */
 const CUSTOM_GROUP_ID = "-1";
@@ -403,11 +439,23 @@ watch(
   () => applyPickerTheme(),
 );
 
-function ensurePicker() {
+async function ensurePicker() {
   const host = pickerHost.value;
-  if (!host) return;
+  const parent = state.value?.parent;
+  if (!host || !parent) return;
   if (pickerEl?.isConnected && pickerEl.parentElement === host) return;
 
+  let pickerModule: PickerModule;
+  let zhCNModule: ZhCNModule;
+  try {
+    [pickerModule, zhCNModule] = await loadPickerLib(parent);
+  } catch (error) {
+    console.warn("[mcmodder] 表情选择器加载失败：", error);
+    return;
+  }
+  if (pickerHost.value !== host) return;
+  const Picker = pickerModule.default;
+  const zhCN = zhCNModule.default;
   pickerEl?.remove();
   const picker = new Picker({
     locale: "zh",
@@ -436,7 +484,7 @@ async function toggleAllEmojis() {
   allEmojisVisible.value = !allEmojisVisible.value;
   // 选择器初始化时要量宽度，须等宿主可见
   await nextTick();
-  if (allEmojisVisible.value) ensurePicker();
+  if (allEmojisVisible.value) await ensurePicker();
   // clampAttitudePanelPosition();
 }
 

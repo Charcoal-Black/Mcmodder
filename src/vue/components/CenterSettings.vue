@@ -79,6 +79,15 @@
                         <SupabaseAuthBinder :parent="parent" />
                       </span>
                     </template>
+                    <template v-else-if="key.id === 'splashFontUrl'" #afterInput>
+                      <button
+                        class="btn"
+                        :disabled="isDefaultSplashFont"
+                        @click="resetSplashFontUrl"
+                      >
+                        一键设置为默认
+                      </button>
+                    </template>
                     <template v-if="key.id === 'useSupabase_v2'" #afterItem>
                       <div
                         v-show="configs.getSettingsRef('useSupabase_v2').value"
@@ -234,6 +243,15 @@ interface Props {
 const props = defineProps<Props>();
 const configs = computed(() => props.parent.configRepository);
 const cfgutils = props.parent.cfgutils;
+const splashFontUrl = configs.value.getSettingsRef("splashFontUrl");
+const defaultSplashFontUrl = cfgutils.options.splashFontUrl.value;
+const isDefaultSplashFont = computed(() => splashFontUrl.value === defaultSplashFontUrl);
+
+function resetSplashFontUrl() {
+  if (isDefaultSplashFont.value) return;
+  configs.value.setSettings("splashFontUrl", defaultSplashFontUrl);
+  Utils.commonMsg("已将 3D 标语字体恢复为默认~");
+}
 
 const ctx = computed<ConfigVisibilityContext>(() => ({
   configs: configs.value,

@@ -106,12 +106,11 @@ async function loadScripts() {
   await Utils.loadScript({ loc: document.head, src: Values.assets.mcmod.js.three });
   await Utils.loadScript({ loc: document.head, src: Values.assets.mcmod.js.threeOrbitControls });
   await Utils.loadScript({ loc: document.head, src: Values.assets.mcmod.js.threeTween });
-  const gridHelper = (
-    import.meta.glob("../../js/structureGridHelper.js", {
-      query: "?raw",
-      eager: true,
-    })["../../js/structureGridHelper.js"] as { default: string }
-  ).default;
+  const gridHelper = import.meta.glob("../../js/structureGridHelper.js", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  })["../../js/structureGridHelper.js"];
   Utils.loadScript({ loc: document.head, content: gridHelper, type: "module" });
   Utils.loadScript({
     loc: document.body,

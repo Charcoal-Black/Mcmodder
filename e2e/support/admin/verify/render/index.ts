@@ -141,6 +141,9 @@ function withPageErrors(message: string, errors: string[]): Error {
   );
 }
 
+/** 按「入口名 + props」缓存静态 HTML，避免同一 fixture 在每个用例里重开浏览器上下文渲染 */
+const renderCache = new Map<string, Promise<string>>();
+
 /**
  * 渲染某个 SSR fixture，返回与站点响应里 `html` 等价的一段静态 HTML。
  *
@@ -152,6 +155,23 @@ function withPageErrors(message: string, errors: string[]): Error {
  *   不带用户脚本的 context 来求值
  */
 export async function renderEntry<K extends RenderEntryName>(
+  browser: Browser,
+  entryName: K,
+  props: RenderEntryPropsMap[K],
+): Promise<string> {
+  const key = `${entryName}:${JSON.stringify(props)}`;
+  let cached = renderCache.get(key);
+  if (!cached) {
+    cached = renderEntryUncached(browser, entryName, props).catch((error: unknown) => {
+      renderCache.delete(key);
+      throw error;
+    });
+    renderCache.set(key, cached);
+  }
+  return cached;
+}
+
+async function renderEntryUncached<K extends RenderEntryName>(
   browser: Browser,
   entryName: K,
   props: RenderEntryPropsMap[K],

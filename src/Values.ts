@@ -287,12 +287,11 @@ export class Values {
       },
     },
     icon: {
-      fileUpload: (
-        import.meta.glob("./assets/icons/fileUpload.svg", {
-          query: "?raw",
-          eager: true,
-        })["./assets/icons/fileUpload.svg"] as { default: string }
-      ).default,
+      fileUpload: import.meta.glob("./assets/icons/fileUpload.svg", {
+        query: "?raw",
+        import: "default",
+        eager: true,
+      })["./assets/icons/fileUpload.svg"],
     },
     storage: {
       configName: "mcmodderJsonStorage",
@@ -356,12 +355,11 @@ export class Values {
     devilAngry: {
       type: "devil-angry",
       title: "恶魔安格瑞",
-      icon: (
-        import.meta.glob("./assets/attitude/devilAngry.svg", {
-          query: "?raw",
-          eager: true,
-        })["./assets/attitude/devilAngry.svg"] as { default: string }
-      ).default,
+      icon: import.meta.glob("./assets/attitude/devilAngry.svg", {
+        query: "?raw",
+        import: "default",
+        eager: true,
+      })["./assets/attitude/devilAngry.svg"],
     },
     emojiDataUrl:
       "https://cdn.jsdelivr.net.cn/npm/emoji-picker-element-data@1/zh/emojibase/data.json",
@@ -878,12 +876,11 @@ export class Values {
       id: "general_armor",
       title: "套装/盔甲/铠甲/XX套",
       description: "适用于将“头盔”、“胸甲”、“护腿”、“靴子”综合到同一个父资料中一起介绍时使用。",
-      content: (
-        import.meta.glob("./html/defaultTemplate.html", {
-          query: "?raw",
-          eager: true,
-        })["./html/defaultTemplate.html"] as { default: string }
-      ).default,
+      content: import.meta.glob("./html/defaultTemplate.html", {
+        query: "?raw",
+        import: "default",
+        eager: true,
+      })["./html/defaultTemplate.html"],
     },
   ];
 

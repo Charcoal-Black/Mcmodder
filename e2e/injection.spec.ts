@@ -29,8 +29,6 @@ test("脚本体在 document-start 注入并正常启动", async ({ context, page
   await gotoStub(context, page);
   await waitForUserscriptBoot(page);
 
-  // 入口处的裸标识符（`})(TurndownService, supabase)`）一旦缺失就会整段脚本静默不启动，
-  // 唯一的现场就是 pageerror，所以这里必须断言为空
   expect(errors).toEqual([]);
   expect(gm.meta.name).toContain("Mcmodder");
   expect(await page.evaluate(() => typeof window.GM_getValue)).toBe("function");

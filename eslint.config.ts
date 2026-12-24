@@ -100,15 +100,6 @@ export default defineConfig([
     },
   },
   {
-    files: ["src/widget/Splash3D.ts", "src/main.ts"], // 祖传代码，重构前豁免
-    rules: {
-      "no-empty": "off",
-      "@typescript-eslint/no-explicit-any": "off",
-      "@typescript-eslint/no-unused-vars": "off",
-      "@typescript-eslint/no-this-alias": "off",
-    },
-  },
-  {
     files: [
       "src/Mcmod.d.ts", // MCMOD
       "src/echarts/EChartsUtils.ts", // ECharts
@@ -119,13 +110,6 @@ export default defineConfig([
     ],
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
-    },
-  },
-  {
-    files: ["src/Mcmodder.ts", "src/init/EditorInit.ts"],
-    rules: {
-      "@typescript-eslint/no-explicit-any": "off",
-      "no-constant-condition": "off", // mcmodderSettings.mcmodderUI = true
     },
   },
   prettierConfig,

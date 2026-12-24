@@ -1,6 +1,8 @@
+import type * as THREE from "three/webgpu";
 import type { ConfigRepository } from "../config/ConfigRepository";
 import type { Mcmodder } from "../Mcmodder";
 import { Utils } from "../Utils";
+import { getPageGlobal, importCdnModule, injectCdnScript } from "../util/cdnAsset";
 
 interface FontGlyph {
   ha: number;
@@ -56,77 +58,14 @@ interface OpenTypeModule {
   parse(buffer: ArrayBuffer): OpenTypeFont;
 }
 
-interface ShapePathLike {
-  moveTo(x: number, y: number): void;
-  lineTo(x: number, y: number): void;
-  quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void;
-  bezierCurveTo(cpx1: number, cpy1: number, cpx2: number, cpy2: number, x: number, y: number): void;
-  toShapes(): unknown[];
-}
-
-interface SplashColor {
-  setHSL(h: number, s: number, l: number): SplashColor;
-  copy(color: SplashColor): SplashColor;
-}
-
-interface SplashMaterial {
-  color: SplashColor;
-  emissive: SplashColor;
-  emissiveIntensity: number;
-  dispose(): void;
-}
-
-interface SplashGeometry {
-  boundingBox: { min: { x: number; y: number }; max: { x: number; y: number } };
-  computeBoundingBox(): void;
-  center(): void;
-  dispose(): void;
-}
-
-interface SplashMesh {
-  geometry: SplashGeometry;
-  material: SplashMaterial;
-  rotation: { y: number };
-  position: { y: number };
-}
-
-interface SplashLight {
-  position: { set(x: number, y: number, z: number): void };
-}
-
-interface SplashScene {
-  add(object: object): void;
-}
-
-interface SplashCamera {
-  fov: number;
-  aspect: number;
-  position: { z: number; set(x: number, y: number, z: number): void };
-  updateProjectionMatrix(): void;
-}
-
-interface SplashRenderer {
-  init?(): Promise<void>;
-  setSize(width: number, height: number, updateStyle?: boolean): void;
-  setPixelRatio(value: number): void;
-  setClearColor(color: number, alpha?: number): void;
-  render(scene: SplashScene, camera: SplashCamera): void;
-  dispose(): void;
-}
-
-interface ThreeModule {
-  WebGLRenderer?: new (params: Record<string, unknown>) => SplashRenderer;
-  WebGPURenderer?: new (params: Record<string, unknown>) => SplashRenderer;
-  Scene: new () => SplashScene;
-  PerspectiveCamera: new (fov: number, aspect: number, near: number, far: number) => SplashCamera;
-  ShapePath: new () => ShapePathLike;
-  ExtrudeGeometry: new (shapes: unknown[], parameters?: Record<string, unknown>) => SplashGeometry;
-  MeshStandardMaterial: new (parameters: Record<string, unknown>) => SplashMaterial;
-  Mesh: new (geometry: SplashGeometry, material: SplashMaterial) => SplashMesh;
-  Color: new () => SplashColor;
-  AmbientLight: new (color: number, intensity: number) => SplashLight;
-  DirectionalLight: new (color: number, intensity: number) => SplashLight;
-}
+type ThreeModule = typeof THREE;
+type ShapePathLike = THREE.ShapePath;
+type SplashGeometry = THREE.ExtrudeGeometry;
+type SplashMaterial = THREE.MeshStandardMaterial;
+type SplashMesh = THREE.Mesh<SplashGeometry, SplashMaterial>;
+type SplashRenderer = THREE.WebGPURenderer;
+type SplashScene = THREE.Scene;
+type SplashCamera = THREE.PerspectiveCamera;
 
 interface SplashRuntime {
   three: ThreeModule;
@@ -138,14 +77,19 @@ interface SplashRuntime {
   backend: "webgpu" | "webgl";
 }
 
-interface WindowWithGlobals extends Window {
-  THREE?: ThreeModule;
-  opentype?: OpenTypeModule;
-}
-
-type GlobalScope = WindowWithGlobals & { unsafeWindow?: WindowWithGlobals };
-
-const THREE_WEBGPU_URL = "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.min.js";
+const THREE_URLS = [
+  "https://cdn.jsdelivr.net/npm/three@0.188.0/webgpu/+esm",
+  "https://fastly.jsdelivr.net/npm/three@0.188.0/webgpu/+esm",
+  "https://cdn.jsdelivr.net.cn/npm/three@0.188.0/webgpu/+esm",
+];
+const THREE_CACHE_KEY = "three@0.188.0/webgpu/+esm";
+const OPENTYPE_CACHE_KEY = "opentype@2.0.2/opentype.js";
+// `?v=2` 绕开 jsDelivr 对该路径残留的旧 404 缓存
+const OPENTYPE_URLS = [
+  "https://cdn.jsdelivr.net.cn/npm/opentype.js@2.0.2/dist/opentype.js?v=2",
+  "https://cdn.jsdelivr.net/npm/opentype.js@2.0.2/dist/opentype.js?v=2",
+  "https://fastly.jsdelivr.net/npm/opentype.js@2.0.2/dist/opentype.js?v=2",
+];
 const DEFAULT_FONT_URL =
   "https://fastly.jsdelivr.net/npm/@electron-fonts/noto-sans-sc/fonts/NotoSansSC-Regular.ttf";
 const FALLBACK_FONT_URLS = [
@@ -156,7 +100,7 @@ const FALLBACK_FONT_URLS = [
 const FONT_DB_NAME = "McmodderFontDB";
 const FONT_STORE_NAME = "fonts";
 
-let webgpuThreePromise: Promise<ThreeModule> | null = null;
+let threePromise: Promise<ThreeModule> | null = null;
 
 function getFontFromIndexedDB(url: string): Promise<ArrayBuffer | null> {
   return new Promise((resolve) => {
@@ -164,9 +108,7 @@ function getFontFromIndexedDB(url: string): Promise<ArrayBuffer | null> {
       const request = indexedDB.open(FONT_DB_NAME, 1);
       request.onupgradeneeded = (event) => {
         const db = (event.target as IDBOpenDBRequest).result;
-        if (!db.objectStoreNames.contains(FONT_STORE_NAME)) {
-          db.createObjectStore(FONT_STORE_NAME);
-        }
+        if (!db.objectStoreNames.contains(FONT_STORE_NAME)) db.createObjectStore(FONT_STORE_NAME);
       };
       request.onsuccess = (event) => {
         const db = (event.target as IDBOpenDBRequest).result;
@@ -188,15 +130,14 @@ function saveFontToIndexedDB(url: string, buffer: ArrayBuffer): Promise<void> {
       const request = indexedDB.open(FONT_DB_NAME, 1);
       request.onupgradeneeded = (event) => {
         const db = (event.target as IDBOpenDBRequest).result;
-        if (!db.objectStoreNames.contains(FONT_STORE_NAME)) {
-          db.createObjectStore(FONT_STORE_NAME);
-        }
+        if (!db.objectStoreNames.contains(FONT_STORE_NAME)) db.createObjectStore(FONT_STORE_NAME);
       };
       request.onsuccess = (event) => {
         const db = (event.target as IDBOpenDBRequest).result;
         const tx = db.transaction(FONT_STORE_NAME, "readwrite");
         tx.objectStore(FONT_STORE_NAME).put(buffer, url);
         tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
       };
       request.onerror = () => resolve();
     } catch {
@@ -370,11 +311,7 @@ async function loadFontBuffer(cacheKey: string, fontUrl: string): Promise<ArrayB
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const buffer = await response.arrayBuffer();
       if (buffer.byteLength === 0) throw new Error("Empty font response");
-      try {
-        await saveFontToIndexedDB(cacheKey, buffer);
-      } catch {
-        // 缓存失败不影响本次渲染
-      }
+      await saveFontToIndexedDB(cacheKey, buffer);
       return buffer;
     } catch (error) {
       lastError = error;
@@ -386,58 +323,42 @@ async function loadFontBuffer(cacheKey: string, fontUrl: string): Promise<ArrayB
   throw lastError instanceof Error ? lastError : new Error("Failed to fetch font");
 }
 
-async function loadFontData(fontUrl: string, displayText: string): Promise<FontData> {
-  const buffer = await loadFontBuffer(fontUrl, fontUrl);
+async function loadFontData(
+  parent: Mcmodder,
+  fontUrl: string,
+  displayText: string,
+): Promise<FontData> {
+  const [buffer] = await Promise.all([
+    loadFontBuffer(fontUrl, fontUrl),
+    injectCdnScript({
+      key: OPENTYPE_CACHE_KEY,
+      urls: OPENTYPE_URLS,
+      parent,
+      validate: (code) => code.length > 50_000 && code.includes("opentype"),
+      message: "加载 OpenType 解析器",
+    }),
+  ]);
 
-  const globalScope = globalThis as unknown as GlobalScope;
-  const opentypeLib =
-    (window as WindowWithGlobals).opentype ??
-    globalScope.opentype ??
-    globalScope.unsafeWindow?.opentype;
+  const opentypeLib = getPageGlobal<OpenTypeModule>("opentype");
   if (!opentypeLib) throw new Error("opentype is not defined");
   return parseFontData(opentypeLib, buffer, displayText);
 }
 
-function getGlobalThree(): ThreeModule | undefined {
-  const globalScope = globalThis as unknown as GlobalScope;
-  return (
-    (window as WindowWithGlobals).THREE ?? globalScope.THREE ?? globalScope.unsafeWindow?.THREE
-  );
+function isThreeBundle(code: string): boolean {
+  return code.length > 100_000 && code.includes("WebGPURenderer");
 }
 
-async function loadWebGPUThree(parent: Mcmodder): Promise<ThreeModule> {
-  if (!webgpuThreePromise) {
-    webgpuThreePromise = (async () => {
-      const timeout = Promise.withResolvers<never>();
-      const timer = window.setTimeout(
-        () => timeout.reject(new Error("WebGPU Three.js 加载超时")),
-        30000,
-      );
-      const response = await Promise.race([
-        parent.web.createRequest(
-          { url: THREE_WEBGPU_URL, method: "GET" },
-          "加载 WebGPU Three.js",
-          true,
-        ),
-        timeout.promise,
-      ]).finally(() => window.clearTimeout(timer));
-      if (response.status >= 400 || !response.responseText) {
-        throw new Error(`WebGPU Three.js 加载失败：HTTP ${response.status}`);
-      }
-      const blob = new Blob([response.responseText], { type: "text/javascript" });
-      const blobUrl = URL.createObjectURL(blob);
-      try {
-        // 静态 import 无法加载运行时从 CDN 取得的模块，这里只能对 blob URL 动态导入
-        return (await import(/* @vite-ignore */ blobUrl)) as ThreeModule;
-      } finally {
-        URL.revokeObjectURL(blobUrl);
-      }
-    })().catch((error) => {
-      webgpuThreePromise = null;
-      throw error;
-    });
-  }
-  return webgpuThreePromise;
+function loadThree(parent: Mcmodder): Promise<ThreeModule> {
+  return (threePromise ??= importCdnModule<ThreeModule>({
+    key: THREE_CACHE_KEY,
+    urls: THREE_URLS,
+    parent,
+    validate: isThreeBundle,
+    message: "加载 Three.js",
+  }).catch((error) => {
+    threePromise = null;
+    throw error;
+  }));
 }
 
 function buildSplashScene(three: ThreeModule, displayText: string, fontData: FontData) {
@@ -466,7 +387,6 @@ function buildSplashScene(three: ThreeModule, displayText: string, fontData: Fon
 
   const shapes = createPaths(three, displayText, 1.6, fontData).flatMap((path) => path.toShapes());
   const geometry = new three.ExtrudeGeometry(shapes, {
-    size: 1.6,
     depth: 0.4,
     curveSegments: 6,
     bevelEnabled: true,
@@ -577,7 +497,7 @@ export class Splash3D {
 
     let fontData: FontData;
     try {
-      fontData = await loadFontData(fontUrl, displayText);
+      fontData = await loadFontData(this.parent, fontUrl, displayText);
     } catch (error) {
       console.error("Failed to load TTF font:", error);
       return;
@@ -610,41 +530,31 @@ export class Splash3D {
     if (!this.canvas) throw new Error("canvas is not ready");
     const width = this.container?.clientWidth || 300;
     const height = this.container?.clientHeight || 80;
+    const three = await loadThree(this.parent);
+    const params = { canvas: this.canvas, antialias: true, alpha: true };
 
+    // r188 的 WebGPURenderer 自带 WebGL2 后端：forceWebGL 即为 WebGL 回退路径
+    let backend: "webgpu" | "webgl" = "webgpu";
+    let renderer: SplashRenderer;
     if ("gpu" in navigator && navigator.gpu) {
+      let gpuRenderer: SplashRenderer | undefined;
       try {
-        const three = await loadWebGPUThree(this.parent);
-        if (three.WebGPURenderer) {
-          const renderer = new three.WebGPURenderer({
-            canvas: this.canvas,
-            antialias: true,
-            alpha: true,
-          });
-          await renderer.init?.();
-          return this.initializeRuntime(
-            three,
-            renderer,
-            displayText,
-            fontData,
-            width,
-            height,
-            "webgpu",
-          );
-        }
+        gpuRenderer = new three.WebGPURenderer(params);
+        await gpuRenderer.init();
+        renderer = gpuRenderer;
       } catch (error) {
         console.warn("WebGPU 渲染不可用，回退 WebGL：", error);
+        await gpuRenderer?.dispose().catch(() => {});
+        renderer = new three.WebGPURenderer({ ...params, forceWebGL: true });
+        await renderer.init();
+        backend = "webgl";
       }
+    } else {
+      renderer = new three.WebGPURenderer({ ...params, forceWebGL: true });
+      await renderer.init();
+      backend = "webgl";
     }
-
-    const three = getGlobalThree();
-    if (!three) throw new Error("THREE is not defined");
-    if (!three.WebGLRenderer) throw new Error("WebGLRenderer is not defined");
-    const renderer = new three.WebGLRenderer({
-      canvas: this.canvas,
-      antialias: true,
-      alpha: true,
-    });
-    return this.initializeRuntime(three, renderer, displayText, fontData, width, height, "webgl");
+    return this.initializeRuntime(three, renderer, displayText, fontData, width, height, backend);
   }
 
   private initializeRuntime(
@@ -696,6 +606,7 @@ export class Splash3D {
     const geometry = runtime.mesh.geometry;
     geometry.computeBoundingBox();
     const boundingBox = geometry.boundingBox;
+    if (!boundingBox) return;
     const textWidth = boundingBox.max.x - boundingBox.min.x;
     const textHeight = boundingBox.max.y - boundingBox.min.y;
 

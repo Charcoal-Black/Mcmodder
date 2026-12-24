@@ -52,16 +52,19 @@ import {
   isRef,
   onMounted,
   ref,
+  shallowRef,
   useTemplateRef,
   watch,
   type Ref,
   type ShallowRef,
 } from "vue";
-import { diffChars, diffLines, diffWords } from "diff";
+import type { Mcmodder } from "../../Mcmodder";
+import { getPageGlobal, injectCdnScript } from "../../util/cdnAsset";
 import DropdownMenuInput from "./input/DropdownMenuInput.vue";
 import { getTextComparatorContent } from "./textComparatorContent";
 
 interface Props {
+  parent: Mcmodder;
   /**
    * 编辑前的正文：给出正文节点或纯文本均可。
    * 也可传入持有二者的 `ShallowRef`——宿主据此可在**组件存活期间**替换正文以就地刷新对比结果，
@@ -79,17 +82,14 @@ const props = defineProps<Props>();
 const root = useTemplateRef("root");
 const resultFrame = useTemplateRef("resultFrame");
 
-const JsDiff: Record<
-  TextCompareMode,
-  (
-    textA: string,
-    textB: string,
-  ) => {
-    added?: boolean;
-    removed?: boolean;
-    value: string;
-  }[]
-> = { diffChars, diffWords, diffLines } as const;
+type DiffResult = { added?: boolean; removed?: boolean; value: string }[];
+type DiffApi = Record<TextCompareMode, (textA: string, textB: string) => DiffResult>;
+const JsDiff = shallowRef<DiffApi | null>(null);
+const DIFF_URLS = [
+  "https://cdn.jsdelivr.net.cn/npm/diff@10.0.1/dist/diff.min.js",
+  "https://cdn.jsdelivr.net/npm/diff@10.0.1/dist/diff.min.js",
+  "https://fastly.jsdelivr.net/npm/diff@10.0.1/dist/diff.min.js",
+];
 
 function resolveText(source: JQuery | string | Ref<JQuery | string>) {
   const value = isRef(source) ? source.value : source;
@@ -132,7 +132,7 @@ const modeName: Record<keyof typeof modes, string> = {
 
 const diff = computed(() => {
   const mode = currentMode.value;
-  const result = JsDiff[modes[mode]](textA.value, textB.value);
+  const result = JsDiff.value?.[modes[mode]]?.(textA.value, textB.value) ?? [];
   for (const _i in result) {
     // 移除项前移
     const i = Number(_i);
@@ -187,6 +187,18 @@ watch(
 
 onMounted(() => {
   updateNavPos();
+  void injectCdnScript({
+    key: "diff@10.0.1/diff.min.js",
+    urls: DIFF_URLS,
+    parent: props.parent,
+    validate: (code) => code.length > 10_000 && code.includes("diffChars"),
+    message: "加载文本对比库",
+  })
+    .then(() => {
+      const diffApi = getPageGlobal<DiffApi>("Diff");
+      if (diffApi) JsDiff.value = diffApi;
+    })
+    .catch((error) => console.warn("[mcmodder] 文本对比库加载失败：", error));
 });
 
 watch(

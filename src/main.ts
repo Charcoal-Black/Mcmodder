@@ -72,9 +72,8 @@ function injectEarlyHideForMessagePage() {
 
 injectEarlyHideForMessagePage();
 
-import { GM_getValue, GM_addValueChangeListener } from "$";
+import { GM_getValue, GM_addValueChangeListener, unsafeWindow as gmUnsafeWindow } from "$";
 import { Mcmodder } from "./Mcmodder";
-import { SupabaseUtils } from "./supabase/SupabaseUtils";
 import bbsCss from "./css/bbs.css?raw";
 
 (() => {
@@ -93,31 +92,36 @@ import bbsCss from "./css/bbs.css?raw";
 
       if (useSupabase && fetchCustom && Math.random() * 100 < rate) {
         const cached = GM_getValue("mcmodderCustomSplashes");
-        let splashList: any[] = [];
+        let splashList: Array<{ content?: string }> = [];
         if (cached) {
           try {
             splashList = JSON.parse(cached);
-          } catch (_e) {}
+          } catch {
+            /* ignore */
+          }
         }
         if (Array.isArray(splashList) && splashList.length > 0) {
           const item = splashList[Math.floor(Math.random() * splashList.length)];
           if (item && item.content) {
-            const targetWin =
-              typeof (globalThis as any).unsafeWindow !== "undefined"
-                ? (globalThis as any).unsafeWindow
-                : window;
-            (targetWin as any).__mcmodder_custom_splash__ = item.content;
+            const content = item.content;
+            type SplashWindow = Window &
+              typeof globalThis & {
+                __mcmodder_custom_splash__?: string;
+                __mcmodder_console_patched__?: boolean;
+              };
+            const targetWin = (gmUnsafeWindow ?? window) as SplashWindow;
+            targetWin.__mcmodder_custom_splash__ = content;
 
             const applyConsoleOverride = () => {
-              if ((targetWin as any).__mcmodder_console_patched__) return;
+              if (targetWin.__mcmodder_console_patched__) return;
               const origConsoleLog = targetWin.console.log;
               if (typeof origConsoleLog !== "function") return;
 
-              (targetWin as any).__mcmodder_console_patched__ = true;
-              targetWin.console.log = function (...args: any[]) {
+              targetWin.__mcmodder_console_patched__ = true;
+              targetWin.console.log = function (...args: unknown[]) {
                 if (args.length >= 1 && typeof args[0] === "string" && args[0].includes("%c")) {
                   return origConsoleLog.apply(targetWin.console, [
-                    `%c ${item.content}`,
+                    `%c ${content}`,
                     args[1] || "color:#6699FF;",
                   ]);
                 }
@@ -137,12 +141,12 @@ import bbsCss from "./css/bbs.css?raw";
                 const textEl = ooops.querySelector(".text");
                 const shadowEl = ooops.querySelector(".shadow");
                 if (textEl && textEl.textContent) {
-                  textEl.textContent = item.content;
-                  if (shadowEl) shadowEl.textContent = item.content;
+                  textEl.textContent = content;
+                  if (shadowEl) shadowEl.textContent = content;
                   observer.disconnect();
                 }
               } else if (splash && splash.textContent) {
-                splash.textContent = item.content;
+                splash.textContent = content;
                 observer.disconnect();
               }
             });
@@ -155,13 +159,17 @@ import bbsCss from "./css/bbs.css?raw";
         }
       }
     }
-  } catch (_e) {}
+  } catch {
+    // 自定义启动横幅失败不能影响脚本启动
+  }
 
   let nightMode = false;
   try {
     const settings = JSON.parse(GM_getValue("mcmodderSettings") || "{}");
     nightMode = !!settings.nightMode;
-  } catch (e) {}
+  } catch {
+    /* ignore */
+  }
   const splashStyle = document.createElement("style");
   // 遮罩，防止显示百科原网页闪烁
   splashStyle.id = "mcmodder-splash-screen";
@@ -176,15 +184,17 @@ import bbsCss from "./css/bbs.css?raw";
     });
   }
   const initBbsDarkMode = () => {
-    let settings: any = {};
+    let settings: Record<string, unknown> = {};
     try {
       settings = JSON.parse(GM_getValue("mcmodderSettings") || "{}");
-    } catch (e) {}
+    } catch {
+      /* ignore */
+    }
     if (!settings.bbsNightMode) {
       clearScreenCover();
       return;
     }
-    const updateClass = (cfg: any) => {
+    const updateClass = (cfg: Record<string, unknown>) => {
       const isNight = cfg.adaptableNightMode
         ? window.matchMedia("(prefers-color-scheme: dark)").matches
         : !!cfg.nightMode;
@@ -201,7 +211,9 @@ import bbsCss from "./css/bbs.css?raw";
         try {
           const newSettings = JSON.parse(newValue || "{}");
           updateClass(newSettings);
-        } catch (e) {}
+        } catch {
+          // 配置变更通知解析失败时保持当前状态
+        }
       },
     );
     if (settings.adaptableNightMode) {
@@ -209,7 +221,9 @@ import bbsCss from "./css/bbs.css?raw";
         try {
           const currentSettings = JSON.parse(GM_getValue("mcmodderSettings") || "{}");
           updateClass(currentSettings);
-        } catch (e) {}
+        } catch {
+          /* ignore */
+        }
       });
     }
     const style = document.createElement("style");
@@ -253,9 +267,13 @@ import bbsCss from "./css/bbs.css?raw";
                 }
               }
             }
-          } catch (e) {}
+          } catch {
+            // 跨域样式表的 cssRules 不可读
+          }
         }
-      } catch (e) {}
+      } catch {
+        /* ignore */
+      }
       const cleanBbsElements = () => {
         const els = document.querySelectorAll(
           ".tl .ts th, .tl .ts td, #separatorline th, #separatorline td",
@@ -343,20 +361,13 @@ import bbsCss from "./css/bbs.css?raw";
       }
       clearScreenCover();
     } else {
-      // 云端 SDK 的加载放在 Mcmodder 内部异步补齐：启动本身绝不能被第三方 CDN 卡住，
-      // 否则 Supabase 的 @require/备用源不可达时，防闪烁遮罩会一直挡住页面（表现为整页黑屏）。
-      void (async () => {
-        let useSupabase = true;
-        try {
-          useSupabase =
-            JSON.parse(GM_getValue("mcmodderSettings") ?? "{}")?.useSupabase_v2 !== false;
-        } catch (_e) {}
-        if (useSupabase) await SupabaseUtils.prepare();
+      // 启动若等待第三方 CDN，离线时防闪烁遮罩会一直挡住页面
+      try {
         new Mcmodder();
-      })().catch((error) => {
+      } catch (error) {
         console.error("Mcmodder 启动失败：", error);
         clearScreenCover();
-      });
+      }
     }
   };
   const tryInit = () => {

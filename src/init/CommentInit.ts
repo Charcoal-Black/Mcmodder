@@ -336,7 +336,17 @@ export class CommentInit extends Init {
     // 自定义表态：绑定工具条事件，并刷新页面上已有的短评
     if (this.configs.getSettings("customAttitude_v2")) {
       this.attitude.bindEvents();
-      this.attitude.processCommentRows($(document.body));
+      this.processAttitudeRows();
     }
+  }
+
+  /** 云端 SDK 异步就绪：就绪前先不处理已有短评，避免工具条永久缺失 */
+  private processAttitudeRows() {
+    if (!this.configs.getSettings("customAttitude_v2")) return;
+    if (!this.attitude.enabled) {
+      this.parent.supabaseUtils.onClientReady(() => this.processAttitudeRows());
+      return;
+    }
+    void this.attitude.processCommentRows($(document.body));
   }
 }

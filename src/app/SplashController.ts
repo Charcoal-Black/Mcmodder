@@ -48,14 +48,17 @@ export class SplashController {
       this.configs.getSettings("useSupabase_v2") &&
       this.configs.getSettings("fetchCustomSplashes")
     ) {
-      this.parent.supabaseUtils
-        .fetchCustomSplashes()
-        .then((list) => {
-          if (list && Array.isArray(list)) {
-            GM_setValue("mcmodderCustomSplashes", JSON.stringify(list));
-          }
-        })
-        .catch(() => {});
+      this.parent.supabaseUtils.onClientReady(() => {
+        if (!this.configs.getSettings("fetchCustomSplashes")) return;
+        this.parent.supabaseUtils
+          .fetchCustomSplashes()
+          .then((list) => {
+            if (list && Array.isArray(list)) {
+              GM_setValue("mcmodderCustomSplashes", JSON.stringify(list));
+            }
+          })
+          .catch(() => {});
+      });
     }
 
     if (
@@ -89,7 +92,7 @@ export class SplashController {
     GM_setValue("mcmodderSplashList", "");
   }
 
-  async trackSplash() {
+  trackSplash() {
     const win = (globalWithUnsafeWindow.unsafeWindow ?? window) as SplashWindow;
     if (win.__mcmodder_splash_tracked__) return;
     if (win.__mcmodder_custom_splash__) {
@@ -126,58 +129,62 @@ export class SplashController {
       Utils.commonMsg(`该标语在本地累计已出现 ${flag.toLocaleString()} 次~ 内容为: ${splashText}`);
     else Utils.commonMsg(`成功记录新的闪烁标语~ 内容为: ${splashText}`);
 
-    if (this.configs.getSettings("supabaseSplash")) {
-      if (!this.parent.supabaseUtils.hasClient() || !this.parent.currentUID) return;
-      const resp = await this.parent.supabaseUtils.invoke<SupabaseTrackSplashResponse>(
-        "track_splash_v2",
-        {
-          body: {
-            auth_key: this.configs.getProfile("auth_key"),
-            splash_text: splashText,
-          },
-        },
-        (errorMsg) => {
-          if (this.parent.isV4) Utils.commonMsg(errorMsg, false);
-          else
-            showLegacySwal({
-              type: "error",
-              title: "遇到问题",
-              text: errorMsg,
-              buttons: false,
-              timer: 3e3,
-            });
-        },
-      );
-      if (!resp) return;
-      let msg: string;
-      if (resp.count == 1) {
-        msg = "此标语是首次收录！";
-      } else {
-        msg = `此标语已是第 ${resp.count.toLocaleString()} 次收录`;
-        if (resp.last_visited_user_id) {
-          const last = Date.parse(resp.last_visited_at);
-          const time = Date.now() - last;
-          const formattedTime = Utils.getFormattedTime(time);
-          const username = resp.last_visited_user_name;
-          const userID = resp.last_visited_user_id;
-          const user = userID
-            ? userID > 0
-              ? `用户 ${username} (UID:${resp.last_visited_user_id}) `
-              : "匿名用户"
-            : "未登录用户";
-          msg += `，上一次由${user}于 ${formattedTime} 前记录`;
-        }
-        msg += "~";
-      }
-      if (this.parent.isV4) Utils.commonMsg(msg);
-      else
-        showLegacySwal({
-          type: "success",
-          title: "标语已上传",
-          text: msg,
-          buttons: false,
-          timer: 3e3,
-        });
+    if (this.configs.getSettings("supabaseSplash") && this.parent.currentUID) {
+      this.parent.supabaseUtils.onClientReady(() => void this.uploadSplashTracking(splashText));
     }
+  }
+
+  private async uploadSplashTracking(splashText: string) {
+    if (!this.configs.getSettings("supabaseSplash") || !this.parent.currentUID) return;
+    const resp = await this.parent.supabaseUtils.invoke<SupabaseTrackSplashResponse>(
+      "track_splash_v2",
+      {
+        body: {
+          auth_key: this.configs.getProfile("auth_key"),
+          splash_text: splashText,
+        },
+      },
+      (errorMsg) => {
+        if (this.parent.isV4) Utils.commonMsg(errorMsg, false);
+        else
+          showLegacySwal({
+            type: "error",
+            title: "遇到问题",
+            text: errorMsg,
+            buttons: false,
+            timer: 3e3,
+          });
+      },
+    );
+    if (!resp) return;
+    let msg: string;
+    if (resp.count == 1) {
+      msg = "此标语是首次收录！";
+    } else {
+      msg = `此标语已是第 ${resp.count.toLocaleString()} 次收录`;
+      if (resp.last_visited_user_id) {
+        const last = Date.parse(resp.last_visited_at);
+        const time = Date.now() - last;
+        const formattedTime = Utils.getFormattedTime(time);
+        const username = resp.last_visited_user_name;
+        const userID = resp.last_visited_user_id;
+        const user = userID
+          ? userID > 0
+            ? `用户 ${username} (UID:${resp.last_visited_user_id}) `
+            : "匿名用户"
+          : "未登录用户";
+        msg += `，上一次由${user}于 ${formattedTime} 前记录`;
+      }
+      msg += "~";
+    }
+    if (this.parent.isV4) Utils.commonMsg(msg);
+    else
+      showLegacySwal({
+        type: "success",
+        title: "标语已上传",
+        text: msg,
+        buttons: false,
+        timer: 3e3,
+      });
   }
 }

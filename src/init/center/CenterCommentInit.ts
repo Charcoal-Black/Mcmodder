@@ -11,13 +11,23 @@ import { CenterBaseInit } from "./CenterBaseInit";
  */
 export class CenterCommentInit extends CenterBaseInit {
   private fetching = false;
+  private waitingForCloud = false;
 
   async run() {
     // 表态统计面板也要按「隐藏的表态类型」收起（站点原生 12 项 + 脚本追加项）
     applyHiddenAttitudeTypes(this.configs);
     if (this.fetching) return;
     if (!this.configs.getSettings("customAttitude_v2")) return;
-    if (!this.parent.supabaseUtils.hasClient()) return;
+    if (!this.parent.supabaseUtils.hasClient()) {
+      if (!this.waitingForCloud) {
+        this.waitingForCloud = true;
+        this.parent.supabaseUtils.onClientReady(() => {
+          this.waitingForCloud = false;
+          void this.run();
+        });
+      }
+      return;
+    }
     const uid = this.center.getPageUID();
     if (!(uid > 0)) return;
     if (!$(".center-main.attitude .center-content.attitude-list > ul").length) return;

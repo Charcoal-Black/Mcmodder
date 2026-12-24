@@ -10,8 +10,9 @@ import { UEditor as UEditor } from "./UEditor";
 import "codemirror/mode/markdown/markdown.js";
 import "codemirror/mode/xml/xml.js";
 import "codemirror/lib/codemirror.css";
-import TurndownService from "turndown";
-import { gfm } from "turndown-plugin-gfm";
+import type TurndownService from "turndown";
+import type * as TurndownPluginGfm from "turndown-plugin-gfm";
+import { getPageGlobal, injectCdnScript } from "../util/cdnAsset";
 // js-beautify 的默认导出是一个「默认按 JS 美化」的可调用对象，HTML 美化在 .html_beautify 上。
 // 之前 build 走 CDN 全局（全局名恰好就是 HTML 美化函数）、dev 走 npm（拿到的是 JS 美化），
 // 同一行代码两端行为不同且不报错，故统一走 npm 并显式取 .html_beautify。
@@ -26,6 +27,16 @@ import { contentBeautify } from "../preview/ContentBeautify.ts";
 
 /** 挂载在选项栏上的复选框：容器 `<span>` 与其 Vue 组件实例，便于直接改显隐或读值 */
 type ContainerComponentPair = [HTMLSpanElement, InstanceType<typeof CheckboxInput>];
+
+const CDN_HOSTS = [
+  "https://cdn.jsdelivr.net.cn/npm",
+  "https://cdn.jsdelivr.net/npm",
+  "https://fastly.jsdelivr.net/npm",
+];
+const TURNDOWN_URLS = CDN_HOSTS.map((host) => `${host}/turndown@7.2.5/dist/turndown.js`);
+const TURNDOWN_GFM_URLS = CDN_HOSTS.map(
+  (host) => `${host}/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js`,
+);
 
 /**
  * UEditor 的增强版：在基类之上追加一批编辑体验向的特性 —— Markdown 源码双向编辑、工具栏加工具、
@@ -558,8 +569,34 @@ export class AdvancedUEditor extends UEditor {
       onDisable: () => this.mdEditorOption?.[1].setCurrentValue(false),
       // 状态条上的「重试」：重新拉取解析库，成功后自动清除错误提示
       onRetry: () => void this.ensureMarkdownIt(),
-      onLoad: () => {
-        this.turndownSurvice = new TurndownService().use(gfm);
+      onLoad: async () => {
+        try {
+          await Promise.all([
+            injectCdnScript({
+              key: "turndown@7.2.5/turndown.js",
+              urls: TURNDOWN_URLS,
+              parent: this.parent,
+              validate: (code) => code.length > 10_000 && code.includes("TurndownService"),
+              message: "加载 Markdown 转换器",
+            }),
+            injectCdnScript({
+              key: "turndown-plugin-gfm@1.0.2/turndown-plugin-gfm.js",
+              urls: TURNDOWN_GFM_URLS,
+              parent: this.parent,
+              validate: (code) => code.length > 2_000 && code.includes("turndownPluginGfm"),
+              message: "加载 Markdown 扩展",
+            }),
+          ]);
+        } catch (error) {
+          console.warn("[mcmodder] Markdown 转换库加载失败：", error);
+          return;
+        }
+        const Turndown = getPageGlobal<typeof TurndownService>("TurndownService");
+        const gfmPlugin = getPageGlobal<typeof TurndownPluginGfm>("turndownPluginGfm");
+        if (!Turndown || !gfmPlugin) return;
+        this.turndownSurvice = new Turndown().use(gfmPlugin.gfm);
+        // 对比/转换库从 CDN 异步加载期间用户可能已经开始输入，不能用初始转换结果覆盖
+        if (this.mdEditor?.getValue()) return;
         if (this.$body) {
           const content = this.$body.clone();
           content
@@ -1250,7 +1287,9 @@ export class AdvancedUEditor extends UEditor {
     });
     this.updateTextLengthDisplay();
     const comparatorFrame = $("<div>").insertBefore($(".tab-content").first());
-    createApp(TextComparator, { textA: ta, textB: tb }).mount(comparatorFrame.get(0));
+    createApp(TextComparator, { parent: this.parent, textA: ta, textB: tb }).mount(
+      comparatorFrame.get(0),
+    );
     // this.updateEditorStats();
   }
 

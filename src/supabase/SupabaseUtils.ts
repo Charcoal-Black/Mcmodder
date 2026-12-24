@@ -4,6 +4,7 @@ import { watch, type ComputedRef } from "vue";
 import { Mcmodder } from "../Mcmodder";
 import { Utils } from "../Utils";
 import type { ConfigRepository } from "../config/ConfigRepository";
+import { loadCdnAsset } from "../util/cdnAsset";
 
 type SupabaseSdk = Pick<typeof import("@supabase/supabase-js"), "createClient">;
 
@@ -38,14 +39,15 @@ export class SupabaseUtils {
    */
   private static readonly supabaseUrl = "https://mcmodder.114514256.xyz";
   private static readonly supabaseKey = "sb_publishable_yQ4SlDDDQ8OE8tgbnLrkNw_deH9GSjd";
-  private static readonly fallbackSources = [
-    "https://cdn.jsdelivr.net.cn/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js",
-    "https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js",
-    "https://unpkg.com/@supabase/supabase-js@2.118.0/dist/umd/supabase.js",
+  private static readonly sdkCacheKey = "supabase-js@2.121.0/umd/supabase.js";
+  private static readonly sdkUrls = [
+    "https://cdn.jsdelivr.net.cn/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js",
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js",
+    "https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js",
   ];
-  private static preparing: Promise<void> | undefined;
+  private preparing: Promise<void> | undefined;
 
-  /** @require 位于油猴沙箱，动态 script 位于页面；开发模式也可能处于不同 realm。 */
+  /** 运行时注入的 SDK 位于页面 realm，油猴沙箱与开发模式也可能处于不同 realm，逐个查找。 */
   private static getSdk() {
     for (const scope of [globalThis, monkeyWindow, unsafeWindow]) {
       const sdk = (scope as { supabase?: SupabaseSdk } | undefined)?.supabase;
@@ -53,10 +55,9 @@ export class SupabaseUtils {
     }
   }
 
-  /** 只在 @require 缺失时尝试备用源；全部失败也允许本地功能继续启动。 */
-  static async prepare() {
-    if (this.getSdk()) return;
-    const preparing = (this.preparing ??= this.loadFallback());
+  async prepare() {
+    if (SupabaseUtils.getSdk()) return;
+    const preparing = (this.preparing ??= this.loadSdk());
     try {
       await preparing;
     } finally {
@@ -64,19 +65,22 @@ export class SupabaseUtils {
     }
   }
 
-  private static async loadFallback() {
-    for (const src of this.fallbackSources) {
-      try {
-        await Utils.loadScript({
-          loc: document.head ?? document.documentElement,
-          src,
-          timeout: 5000,
-        });
-        if (this.getSdk()) return;
-        throw new Error("脚本加载后未找到 Supabase SDK");
-      } catch (error) {
-        console.warn("Supabase 备用源加载失败：", src, error);
-      }
+  private async loadSdk() {
+    try {
+      const code = await loadCdnAsset({
+        key: SupabaseUtils.sdkCacheKey,
+        urls: SupabaseUtils.sdkUrls,
+        parent: this.parent,
+        validate: (text) => text.length > 50_000 && text.includes("createClient"),
+        message: "加载 Supabase SDK",
+      });
+      await Utils.loadScript({
+        loc: document.head ?? document.documentElement,
+        content: code,
+      });
+      if (SupabaseUtils.getSdk()) return;
+    } catch (error) {
+      console.warn("Supabase SDK 加载失败：", error);
     }
     console.warn("Supabase 依赖不可用，本页云端功能已停用，本地功能继续运行。");
   }
@@ -88,6 +92,8 @@ export class SupabaseUtils {
   private readonly useSupabaseRef: ComputedRef<boolean | undefined>;
   /** 上一次创建客户端是否失败；失败后不反复重试，除非配置再次变化 */
   private createFailed = false;
+  /** 客户端首次创建成功时的一次性回调（启动期需要云端的页面逻辑据此延后初始化） */
+  private readonly clientReadyCallbacks = new Set<() => void>();
 
   constructor(private readonly parent: Mcmodder) {
     this.configs = parent.configRepository;
@@ -96,7 +102,7 @@ export class SupabaseUtils {
     // 初始化时若已开启云端服务，立刻创建客户端
     this.syncInstance();
 
-    // `@require` 缺失时在后台补齐 SDK：不阻塞页面启动，就绪后补建客户端并刷新页头未读数。
+    // SDK 从运行时 CDN 异步加载：不阻塞页面启动，就绪后补建客户端并刷新页头未读数。
     if (this.isEnabled() && !SupabaseUtils.getSdk()) {
       void this.ensureCloudReady();
     }
@@ -110,11 +116,30 @@ export class SupabaseUtils {
 
   /** 后台等待 SDK 可用后补建客户端；启动阶段已渲染的云端数据（页头未读数）再刷新一次 */
   private async ensureCloudReady() {
-    await SupabaseUtils.prepare();
+    await this.prepare();
     this.syncInstance(true);
     if (this.instance && document.querySelector(".mcmodder-rednum")) {
       void this.parent.messageBell.refreshBellNotify().catch(() => {});
     }
+  }
+
+  /**
+   * 云端客户端就绪后执行一次回调；已就绪则立即执行。
+   *
+   * 依赖云端的启动期逻辑不能只看同步的 `hasClient()`：SDK 现在从运行时 CDN 异步加载，
+   * 页面初始化阶段客户端尚未创建，直接跳过会让功能永久失效。
+   *
+   * @returns 取消注册的函数（回调已触发或客户端已就绪时为空操作）
+   */
+  onClientReady(callback: () => void): () => void {
+    if (this.hasClient()) {
+      callback();
+      return () => {};
+    }
+    this.clientReadyCallbacks.add(callback);
+    return () => {
+      this.clientReadyCallbacks.delete(callback);
+    };
   }
 
   /**
@@ -217,11 +242,25 @@ export class SupabaseUtils {
         },
       });
       this.createFailed = false;
+      this.flushClientReady();
     } catch (e) {
       console.warn("Failed to create Supabase client: ", e);
       this.instance = null;
       this.createFailed = true;
     }
+  }
+
+  private flushClientReady() {
+    if (this.clientReadyCallbacks.size === 0) return;
+    const callbacks = [...this.clientReadyCallbacks];
+    this.clientReadyCallbacks.clear();
+    callbacks.forEach((callback) => {
+      try {
+        callback();
+      } catch (error) {
+        console.warn("[Mcmodder] 云端就绪回调执行失败：", error);
+      }
+    });
   }
 
   getClient() {

@@ -195,8 +195,12 @@ export function loadScript(options: {
     const script = document.createElement("script");
     script.type = type ? type : "text/JavaScript";
     if (id) script.id = id;
-    if (src) script.src = src;
-    if (content) script.innerHTML = content;
+    const inline = content !== undefined && content !== null;
+    if (inline) script.textContent = content;
+    else if (src) {
+      script.src = src;
+      script.async = true;
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = (error?: Error) => {
       clearTimeout(timer);
@@ -214,6 +218,9 @@ export function loadScript(options: {
       timer = setTimeout(() => finish(new Error(`脚本加载超时：${src}`)), timeout);
     }
     loc.appendChild(script);
+    // 内联脚本在 appendChild 时同步执行，浏览器不会为它触发 load 事件（模块脚本同理），
+    // 因此直接视为加载完成；否则等待内联脚本的调用方会永久挂起。
+    if (inline) finish();
   });
 }
 

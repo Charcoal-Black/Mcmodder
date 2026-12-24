@@ -340,6 +340,12 @@ export class CenterHomeInit extends CenterBaseInit {
       .click((e) => {
         this.switchDisplayMode(e);
       });
+    if (this.configs.getSettings("supabaseByteChart")) {
+      this.parent.supabaseUtils.onClientReady(() => {
+        if (!this.configs.getSettings("supabaseByteChart")) return;
+        if (!this.optionData && !this.tempData) void this.fetchRemoteByteData();
+      });
+    }
     this.parent.appearance.updateNightMode();
   }
 

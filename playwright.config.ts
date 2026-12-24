@@ -34,8 +34,8 @@ export default defineConfig({
   /* 每个用例都会起一个全新 context（GM 存储镜像在 localStorage 里，天然隔离） */
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  retries: process.env.CI ? 1 : 0,
+  workers: 2,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "html",
   /* 联网用例要等真实站点，留足余量 */
   timeout: 60_000,

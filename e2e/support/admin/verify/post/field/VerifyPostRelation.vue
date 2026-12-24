@@ -1,7 +1,7 @@
 <template>
   <p class="text-danger">
-    <a class="text-danger" :href="href(main)" target="_blank">{{ fullName(main) }}</a
-    >&nbsp;[主要] ({{ relation.main.remark }})
+    <a class="text-danger" :href="href(main)" target="_blank">{{ fullName(main) }}</a>&nbsp;[主要]
+    ({{ relation.main.remark }})
   </p>
   <p v-for="entry in subRelations" :key="`${entry.type}-${entry.id}`">
     <a :href="href(entry)" target="_blank">{{ fullName(entry) }}</a> ({{ entry.remark }})
