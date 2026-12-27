@@ -6,17 +6,10 @@ import { DraggableFrame } from "../widget/draggable/DraggableFrame";
 import { LinkPreviewPopoverController } from "../widget/popover/LinkPreviewPopoverController";
 import { Swiper } from "../widget/Swiper";
 
-interface ScreenAttachedFrameData {
-  node: HTMLElement;
-  parentPosY: number;
-  parentHeight: number;
-}
-
 export class PageSetup {
   private readonly parent: Mcmodder;
   /** 已登记资料链接预览的链接（`updateItemTooltip` 会被多次调用，避免重复登记） */
   private readonly linkPreviewRegistered = new WeakSet<HTMLAnchorElement>();
-  private screenAttachedFrames: ScreenAttachedFrameData[] = [];
 
   constructor(parent: Mcmodder) {
     this.parent = parent;
@@ -205,30 +198,6 @@ export class PageSetup {
   setupPageChrome() {
     $(".common-background").remove();
     $("#key").css("color", "var(--mcmodder-color-text)");
-  }
-
-  updateScreenAttachedFrame(node: HTMLElement) {
-    const parent = node.parentElement;
-    if (!parent) return;
-    this.screenAttachedFrames = this.screenAttachedFrames.filter((e) => e.node != node);
-    this.screenAttachedFrames.push({
-      node: node,
-      parentPosY: Utils.getAbsolutePos(parent).y,
-      parentHeight: parent.getBoundingClientRect().height,
-    });
-  }
-
-  setupScreenAttachedScroll() {
-    window.addEventListener(
-      "scroll",
-      Utils.throttle(() => {
-        this.screenAttachedFrames.forEach((e) => {
-          e.node.style.top =
-            Math.max(0, window.scrollY - e.parentPosY + Values.headerContainerHeight) + "px";
-        });
-      }, 16),
-      { passive: true },
-    );
   }
 
   updateItemTooltip() {

@@ -385,10 +385,11 @@ export class AdminVerifyInit extends AdminBaseInit {
     this.verifyFrame.find("> hr").remove();
     this.verifyFrame.find(".verify-action-btns br").remove();
     this.verifyFrame.find(".assistant-action-btns br").remove();
-    window.dispatchEvent(new Event("scroll"));
+    // 内容从原生审核窗搬入分屏窗后，待审项所在容器的实际高度会变化，需要重算分屏窗高度
+    this.updateVerifyWindowHeight();
   }
 
-  /** 根据页面滚动位置更新分屏窗的高度。 */
+  /** 分屏窗由 sticky 吸顶；此处仅在接近容器底部时收缩其高度，并补偿内部滚动位置。 */
   private updateVerifyWindowHeight() {
     const container = this.verifyContainer;
     const verifyWindow = this.verifyWindow;
@@ -398,10 +399,7 @@ export class AdminVerifyInit extends AdminBaseInit {
     const bottom = container.prop("scrollHeight") as number;
     if (top != undefined) {
       const height = Math.min(bottom - top, screen.height);
-      verifyWindow.css({
-        "margin-top": top + "px",
-        height: height + "px",
-      });
+      verifyWindow.css("height", height + "px");
       if (height < this.prevHeight) {
         const scrollTopMax = verifyWindowElement.scrollHeight - verifyWindowElement.clientHeight;
         if (scrollTopMax - verifyWindowElement.scrollTop < 100) {

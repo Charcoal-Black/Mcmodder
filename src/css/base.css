@@ -1141,7 +1141,10 @@ body:not(.view),
   text-align: center;
 }
 #mcmodder-verify-window {
-  max-height: calc(100vh - 60px);
+  position: sticky;
+  top: 60px; /* 与固定顶栏高度一致 */
+  height: 100%;
+  max-height: calc(100vh - 80px);
   overflow: auto;
   overscroll-behavior-y: contain;
 }
@@ -3148,9 +3151,10 @@ html.dark .mcmodder-table-pointerover-tr > .mcmodder-table-pointerover-td {
   right: 0;
 }
 .mcmodder-horizontal-window {
-  position: absolute;
+  position: sticky;
+  top: 50px; /* 固定顶栏高度（旧版页头 .header-container 为 50px） */
   padding: var(--mcmodder-width-padding-1);
-  max-height: 100vh;
+  max-height: calc(100vh - 50px);
   overflow: auto;
   overscroll-behavior-y: contain;
   width: 100%;

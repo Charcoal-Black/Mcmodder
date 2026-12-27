@@ -767,6 +767,9 @@ export class TabEditInit extends Init {
       subtree: true,
     });
 
+    // 修复侧边栏 sticky 失效
+    Utils.addStyle(".common-center { overflow: unset; }");
+
     this.initRecipeSelector();
   }
 
@@ -800,10 +803,6 @@ export class TabEditInit extends Init {
     tabEditHorizontalDivider.bindRight(ingredientSelectFrame);
     const ingredientSelector = $("#edit-page-1 > .tab-ul > .tab-li").first().children();
     ingredientSelector.appendTo(ingredientSelectWindow);
-    this.parent.page.updateScreenAttachedFrame(ingredientSelectWindow.get(0) as HTMLElement);
-    setTimeout(() => {
-      this.parent.page.updateScreenAttachedFrame(ingredientSelectWindow.get(0) as HTMLElement);
-    }, 1e3);
 
     this.modID = Number(
       $(".common-nav li:not(.line):nth-child(5) a")

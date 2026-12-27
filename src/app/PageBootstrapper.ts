@@ -50,7 +50,6 @@ export class PageBootstrapper {
     page.setupColumnHeight();
     page.setupLive2D();
     page.setupPageChrome();
-    page.setupScreenAttachedScroll();
 
     page.updateItemTooltip();
     page.setupTooltipCleanup();
