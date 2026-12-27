@@ -51,8 +51,8 @@ const metaText = computed(() => {
   const parts: string[] = [];
   const type = toText(data.type);
   if (type) parts.push(type);
-  const reg = toText(data.registerName);
-  if (reg) parts.push(reg);
+  // const reg = toText(data.registerName);
+  // if (reg) parts.push(reg);
 
   const stackSize = data.maxStackSize ?? data.maxStacksSize;
   if (stackSize !== undefined && stackSize !== null && stackSize !== "") {

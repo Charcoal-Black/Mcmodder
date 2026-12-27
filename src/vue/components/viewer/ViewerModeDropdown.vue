@@ -2,10 +2,11 @@
   <DropdownMenuInput
     ref="viewDropdown"
     title="显示视图"
+    :z-index="zIndex"
     :value="viewModeIndex"
     :range="viewModeMap"
     :on-successful-change="onViewModeChange"
-    class="btn-sm"
+    class="btn-sm mcmodder-viewer-dropdown"
     :disabled="disabled"
   />
 </template>
@@ -22,6 +23,7 @@ import DropdownMenuInput from "../input/DropdownMenuInput.vue";
 const props = defineProps<{
   parent: Mcmodder;
   disabled?: boolean;
+  zIndex?: number;
 }>();
 
 const configs = computed(() => props.parent.configRepository);
@@ -40,3 +42,9 @@ function onViewModeChange(info: InputValidInfo<number>) {
   configs.value.setSettings("jsonViewMode", info.final === 1 ? 1 : 0);
 }
 </script>
+
+<style lang="css">
+.btn.mcmodder-dropdown-button.mcmodder-viewer-dropdown {
+  width: 120px;
+}
+</style>

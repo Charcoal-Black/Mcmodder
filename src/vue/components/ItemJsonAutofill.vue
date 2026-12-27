@@ -29,7 +29,7 @@
         </p>
       </div>
       <div class="mcmodder-json-search">
-        <button class="btn btn-dark" :disabled="isSearching" @click="onSearchJson">
+        <button class="btn btn-sm btn-dark" :disabled="isSearching" @click="onSearchJson">
           在本地 JSON 中查找此物品...
         </button>
         <!-- <button class="btn btn-dark" @click="toggleOverwriteSelector">
@@ -46,14 +46,23 @@
         </div>
       </div> -->
       <div class="mcmodder-interpolate-container" :class="searchResultExpanded ? '' : 'collapsed'">
-        <div class="mcmodder-json-search-result jsonframe-content">
-          <GenericViewer
-            ref="searchResultViewerRef"
-            :parent="parent"
-            :column-options="columns"
-            :card-component="ItemCard"
-            :row-action="rowAction"
-          />
+        <div class="mcmodder-json-search-modal">
+          <div class="mcmodder-json-search-viewermode">
+            <ViewerModeDropdown
+              class="mcmodder-json-search-viewermode"
+              :z-index="1051"
+              :parent="parent"
+            />
+          </div>
+          <div class="mcmodder-json-search-result jsonframe-content">
+            <GenericViewer
+              ref="searchResultViewerRef"
+              :parent="parent"
+              :column-options="columns"
+              :card-component="ItemCard"
+              :row-action="rowAction"
+            />
+          </div>
         </div>
       </div>
     </li>
@@ -71,6 +80,7 @@ import type { Mcmodder } from "../../Mcmodder.ts";
 import { ItemIDBRepository } from "../../jsonframe/repository/ItemIDBRepository.ts";
 import { ItemGMStorageRepository } from "../../jsonframe/repository/ItemGMStorageRepository.ts";
 import { TableUtils } from "../../table/Table.ts";
+import ViewerModeDropdown from "./viewer/ViewerModeDropdown.vue";
 // import CheckboxGroupInput from "./input/CheckboxGroupInput.vue";
 
 interface Props {
@@ -347,7 +357,17 @@ defineExpose({
   font-size: inherit !important;
 }
 
-.mcmodder-json-search {
+.mcmodder-json-search-modal {
+  width: 100%;
+  overflow: auto;
+}
+
+.mcmodder-json-search,
+.mcmodder-json-search-viewermode {
   padding: 4px;
+}
+
+.mcmodder-json-search-viewermode > .mcmodder-dropdown-container {
+  margin: 0;
 }
 </style>
