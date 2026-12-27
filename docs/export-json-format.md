@@ -181,7 +181,7 @@ EffectExport 是服务端 mod（命令 `/effectexport <modid>`），输出的是
 
 入口是 `src/vue/components/jsonframe/ItemJsonFrame.vue` 的 `parseText`（文件导入与收纳贴"下载并导入"共用），对每一行：
 
-- `maxStacksSize` → `maxStackSize`，`CreativeTabName` → `creativeTabName`；
+- `maxStacksSize` → `maxStackSize`，`CreativeTabName` → `creativeTabName`，`Englishname` → `englishName`；
 - `maxStackSize`/`maxDurability`/`metadata` 强制转数值，非法或空串时删除；
 - 带 `metadata`（即 1.12 系导出器）的行把 `maxDurability` 回退一位，还原 `getMaxDamage()`；
 - `TagList` → `OredictList`，并把分隔符统一为 `,`（`Utils.parseOredictList`）；

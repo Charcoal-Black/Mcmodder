@@ -58,6 +58,11 @@ export async function normalizeExportedItem(data: UnpurifiedItem) {
     data.creativeTabName = data.CreativeTabName;
     delete data.CreativeTabName;
   }
+  // IRR 与 MAEx 的实体导出把英文名写作 `Englishname`
+  if (data.Englishname !== undefined) {
+    data.englishName = data.Englishname;
+    delete data.Englishname;
+  }
   const toNumber = (value?: string | number) => {
     if (value === undefined || value === "") return undefined;
     const num = Number(value);

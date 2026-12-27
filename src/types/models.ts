@@ -125,6 +125,8 @@ export interface UnpurifiedItem extends Omit<Item, "maxStackSize" | "maxDurabili
   maxStacksSize?: number;
   /** 对应原 creativeTabName（Darknight 的移植不输出该字段） */
   CreativeTabName?: string;
+  /** 对应原 englishName（IRR、MAEx 的实体导出行使用该大小写） */
+  Englishname?: string;
   /** IconR v2 会把堆叠数与耐久序列化成字符串 */
   maxStackSize?: number | string;
   /** 同上，IconR v2 为字符串 */
