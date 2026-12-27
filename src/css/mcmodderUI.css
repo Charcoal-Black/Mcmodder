@@ -498,6 +498,7 @@ body .star_block .title .hover {
     var(--mcmodder-color-primary-transparent1),
     var(--mcmodder-color-accent-transparent1)
   );
+  color: var(--mcmodder-color-text);
 }
 body .header-user .header-user-info .header-panel.mcmodder-header-panel-fixed {
   position: fixed;
@@ -1260,6 +1261,10 @@ body .header-container {
 .bootstrap-tagsinput .tag {
   border-radius: var(--mcmodder-width-radius);
   box-shadow: rgba(50, 50, 100, 0.3) 0px 2px 4px 0px;
+}
+.bootstrap-tagsinput .tag {
+  border-color: var(--mcmodder-color-background);
+  margin: 2px;
 }
 .item-list-filter .form-control {
   border-radius: var(--mcmodder-width-radius) !important;

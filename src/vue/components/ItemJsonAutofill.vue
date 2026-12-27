@@ -94,19 +94,20 @@ const props = withDefaults(defineProps<Props>(), {
 
     $("[data-multi-id=name]").val(data.name ?? "");
     $("[data-multi-id=ename]").val(data.ename ?? "");
-    $("#icon-32x")
-      .val(data["icon-32x-data"] ?? "")
-      .change();
-    $("#icon-128x")
-      .val(data["icon-128x-data"] ?? "")
-      .change();
-    if (data.oredict)
-      data.oredict
-        .slice(1, data.oredict.length - 1)
-        .split(", ")
-        .forEach((e) => {
-          $("[data-multi-id=oredict]").prev().children().val(e).focusout();
-        });
+    if (data["icon-32x-data"])
+      $("#icon-32x")
+        .val(data["icon-32x-data"] ?? "")
+        .change();
+    if (data["icon-128x-data"])
+      $("#icon-128x")
+        .val(data["icon-128x-data"] ?? "")
+        .change();
+    if (data.oredict) {
+      const input = $("[data-multi-id=oredict]");
+      const oredicts = Utils.parseOredictList(data.oredict);
+      input.tagsinput("removeAll");
+      oredicts.forEach((oredict) => input.tagsinput("add", oredict));
+    }
     if (data.damage) $("#item-damage").val(data.damage);
     $("#item-maxstack").val(data.maxstack ?? "");
     $("#item-regname").val(data.regname ?? "");
