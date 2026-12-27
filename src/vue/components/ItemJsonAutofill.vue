@@ -94,13 +94,14 @@ const props = withDefaults(defineProps<Props>(), {
 
     $("[data-multi-id=name]").val(data.name ?? "");
     $("[data-multi-id=ename]").val(data.ename ?? "");
-    if (data["icon-32x-data"])
+    // 实体图标没有小图标，归一化后的 `smallIcon` 为空串，这里也需要把原有小图标清掉
+    if ("smallIcon" in item)
       $("#icon-32x")
-        .val(data["icon-32x-data"] ?? "")
+        .val(item.smallIcon ?? "")
         .change();
-    if (data["icon-128x-data"])
+    if ("largeIcon" in item)
       $("#icon-128x")
-        .val(data["icon-128x-data"] ?? "")
+        .val(item.largeIcon ?? "")
         .change();
     if (data.oredict) {
       const input = $("[data-multi-id=oredict]");
@@ -135,13 +136,18 @@ const missingFields = shallowRef<string[]>([]);
 const errorMessage = ref<string | null>(null);
 const error = ref<unknown>(null);
 
+/** 每个输入序号对应一次解析：丢弃图标缩放较慢导致的过期结果 */
+let fillToken = 0;
+
 /** 把原始 JSON 文本解析并填充到当前物品编辑页的表单中 */
-function fillFromRaw(rawText: string) {
+async function fillFromRaw(rawText: string) {
+  const token = ++fillToken;
   if (!rawText) return;
   let parsed: UnpurifiedItem;
   try {
     parsed = JSON.parse(rawText);
   } catch (e) {
+    if (token !== fillToken) return;
     if (e instanceof SyntaxError)
       errorMessage.value = "解析失败，请检查输入的 JSON 语法是否正确...";
     else errorMessage.value = "试图解析物品导入行时遇到了未知错误...";
@@ -149,7 +155,8 @@ function fillFromRaw(rawText: string) {
     return;
   }
   try {
-    const item = Utils.normalizeExportedItem(parsed);
+    const item = await Utils.normalizeExportedItem(parsed);
+    if (token !== fillToken) return;
 
     const allFields = new Set(Object.keys(itemExportableFields));
     Object.keys(item).forEach((field) => allFields.delete(field));
@@ -157,17 +164,19 @@ function fillFromRaw(rawText: string) {
 
     onAutoFill.value(item);
   } catch (e) {
+    if (token !== fillToken) return;
     if (e instanceof TypeError) Utils.commonMsg(e.toString(), false);
     errorMessage.value = String(e);
     error.value = e;
     return;
   }
+  if (token !== fillToken) return;
   errorMessage.value = null;
   error.value = null;
 }
 
 watchEffect(() => {
-  fillFromRaw(raw.value);
+  void fillFromRaw(raw.value);
 });
 
 interface SearchRow extends Item {
@@ -320,7 +329,7 @@ async function onFillSearchRow(row: Item) {
   delete serializable._primaryKey;
   delete serializable._filename;
   const serialized = JSON.stringify(serializable);
-  if (raw.value === serialized) fillFromRaw(serialized);
+  if (raw.value === serialized) void fillFromRaw(serialized);
   else raw.value = serialized;
 }
 

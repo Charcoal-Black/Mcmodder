@@ -1,6 +1,7 @@
 import * as color from "./util/color";
 import * as data from "./util/data";
 import * as format from "./util/format";
+import * as image from "./util/image";
 import * as keyboard from "./util/keyboard";
 import * as runtime from "./util/runtime";
 import * as url from "./util/url";
@@ -75,6 +76,8 @@ export class Utils {
   static appendBase64ImgPrefix = data.appendBase64ImgPrefix;
   static removeBase64ImgPrefix = data.removeBase64ImgPrefix;
   static getBase64MimeType = data.getBase64MimeType;
+  static resizeImageNearest = image.resizeImageNearest;
+  static resizeImageNearestIfNeeded = image.resizeImageNearestIfNeeded;
   static saveFile = data.saveFile;
   static sleep = data.sleep;
   static randStr = data.randStr;

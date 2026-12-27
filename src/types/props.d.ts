@@ -66,13 +66,13 @@ export interface GenericJsonFrameProps<T extends TableAcceptable> extends JsonFr
   opts?: {
     gmStorageRepo?: () => import("../jsonframe/repository/GMStorageRepository").GMStorageRepository<T>;
     idbRepo?: () => import("../jsonframe/repository/IDBRepository").IDBRepository<T>;
-    parseText?: (text: string) => {
+    parseText?: (text: string) => Awaitable<{
       success: number;
       fail: number;
       /** 识别出但不属于本文件类型的记录数（如 MAEx 合并文件中的实体/效果行） */
       skip?: number;
       result: T[];
-    };
+    }>;
     more?: () => void;
   };
 }

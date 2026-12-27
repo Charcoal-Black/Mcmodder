@@ -57,20 +57,15 @@ export class ItemEditorInit extends Init {
       }
     }
 
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-    const img = new Image();
-    if (ctx)
-      img.onload = () => {
-        canvas.width = canvas.height = Number(t) * this.sizeFactor;
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const data = canvas.toDataURL("image/png");
-        $(`#icon-${t}x`).val(data);
-        $(`#icon-${t}x-editor`).val(data);
-        $(`#item-icon-${t}x-preview-img`).attr("src", data);
-      };
-    img.src = $(`#icon-${s}x`).val();
+    try {
+      const data = await Utils.resizeImageNearest(src, Number(t) * this.sizeFactor);
+      $(`#icon-${t}x`).val(data);
+      $(`#icon-${t}x-editor`).val(data);
+      $(`#item-icon-${t}x-preview-img`).attr("src", data);
+    } catch (error) {
+      Utils.commonMsg(`图标回填失败... (${error})`, false);
+      console.warn("[Mcmodder] 图标回填失败: ", error);
+    }
   }
 
   /** 每个尺寸各自最近一次回填的序号，用来丢弃「转换比后一次慢」的过期结果 */

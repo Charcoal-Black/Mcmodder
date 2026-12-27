@@ -1,7 +1,9 @@
 import type { GmXmlhttpRequestOption } from "$";
 import { Values } from "../Values";
 import * as data from "./data";
+import { appendBase64ImgPrefix } from "./data";
 import * as format from "./format";
+import * as image from "./image";
 import * as url from "./url";
 
 /** 从物品资料页 DOM 中解析物品信息为 `Item` */
@@ -47,7 +49,7 @@ export function parseItemDocument($doc: JQuery = $(document)) {
  * - Darknight 的移植：不输出创造模式物品栏名称，`creativeTabName` 留空即可；
  * - MAEx：`<ns>_all.json` 混有实体/效果/流体记录，由 `kind` 区分。
  */
-export function normalizeExportedItem(data: UnpurifiedItem) {
+export async function normalizeExportedItem(data: UnpurifiedItem) {
   if (data.maxStacksSize !== undefined) {
     data.maxStackSize = data.maxStacksSize;
     delete data.maxStacksSize;
@@ -89,6 +91,27 @@ export function normalizeExportedItem(data: UnpurifiedItem) {
   // 统一去除逗号后的空格（IRR 与 IconR 的 Forge 移植会带空格）
   if (data.OredictList !== undefined)
     data.OredictList = `[${url.parseOredictList(data.OredictList).join(",")}]`;
+
+  // 实体（生物）图标：IRR 输出 200×200 的 `Icon`，MAEx 等还额外输出被忽略的 `IconSmall`
+  const hasIconField =
+    Object.prototype.hasOwnProperty.call(data, "Icon") ||
+    Object.prototype.hasOwnProperty.call(data, "IconSmall");
+  const icon = typeof data.Icon === "string" ? data.Icon.trim() : "";
+  delete data.Icon;
+  delete data.IconSmall;
+  if (hasIconField || data.kind === "entity") {
+    // 生物没有小图标，即使导出行里带了 IconSmall 也不保留
+    data.smallIcon = "";
+  }
+  if (icon) {
+    const dataUrl = appendBase64ImgPrefix(icon)!;
+    try {
+      data.largeIcon = await image.resizeImageNearestIfNeeded(dataUrl, 128);
+    } catch (err) {
+      console.warn("[Mcmodder] 图标缩放失败，保留原图标: ", err);
+      data.largeIcon = dataUrl;
+    }
+  }
   return data as Item;
 }
 

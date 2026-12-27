@@ -186,6 +186,8 @@ EffectExport 是服务端 mod（命令 `/effectexport <modid>`），输出的是
 - 带 `metadata`（即 1.12 系导出器）的行把 `maxDurability` 回退一位，还原 `getMaxDamage()`；
 - `TagList` → `OredictList`，并把分隔符统一为 `,`（`Utils.parseOredictList`）；
 - `kind` 存在且不为 `item` 的行计为"跳过"，不写入资料；
+- `Icon` → `largeIcon`，若图标不是 128×128（如 IRR 实体的 200×200）则用最近邻缩放到 128×128；
+- 带 `Icon` 字段或 `kind === "entity"` 的实体图标不保留小图标，`smallIcon` 恒为空串（即使提供了 `IconSmall`）；
 - `smallIcon`/`largeIcon` 补 `data:image/png;base64,` 前缀。
 
 `Utils.parseOredictList` 同时被 `TabEditInit`、`RecipeJsonFrame`（`FieldIndex` 的标签索引）与 `Utils.convertToImportableFormat`（写入编辑页 `oredict`）复用，因此历史数据里带空格的 `OredictList` 也能被正确匹配与提交。

@@ -373,6 +373,8 @@ function onAutoFill(item: Item) {
   Utils.deleteNullishProperties(data); // 防止空字段覆盖原有字段
   delete data.type; // 后台可以批量修改分类
   Object.assign(current["item-data"], data);
+  // 实体图标没有小图标：归一化显式写入空串时清掉原有小图标，避免被空字段保护逻辑保留下来
+  if ("smallIcon" in item && !item.smallIcon) delete current["item-data"]["icon-32x-data"];
   raw.value = JSON.stringify(current, null, 2);
 }
 

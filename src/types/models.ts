@@ -133,6 +133,10 @@ export interface UnpurifiedItem extends Omit<Item, "maxStackSize" | "maxDurabili
   TagList?: string[] | string;
   /** MAEx 的合并文件（`<ns>_all.json`）用该字段区分物品/实体/效果/流体 */
   kind?: string;
+  /** 实体/效果/流体的主图标（裸 Base64 或 Data URL），需转换为 {@link Item.largeIcon} */
+  Icon?: string;
+  /** MAEx 实体/效果/流体的 32×32 小图标；实体图标没有小图标，归一化时忽略 */
+  IconSmall?: string;
 }
 
 export interface ItemIcon {

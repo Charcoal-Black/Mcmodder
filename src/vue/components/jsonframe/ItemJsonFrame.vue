@@ -479,7 +479,7 @@ function idbRepo() {
 }
 
 // @override
-function parseText(text: string) {
+async function parseText(text: string) {
   let success = 0,
     fail = 0,
     skip = 0;
@@ -494,7 +494,7 @@ function parseText(text: string) {
         skip++;
         continue;
       }
-      const item = Utils.normalizeExportedItem(data);
+      const item = await Utils.normalizeExportedItem(data);
       item.smallIcon = Utils.appendBase64ImgPrefix(item.smallIcon);
       item.largeIcon = Utils.appendBase64ImgPrefix(item.largeIcon);
       success++;

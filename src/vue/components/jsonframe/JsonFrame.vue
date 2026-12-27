@@ -308,7 +308,8 @@ async function importFromText(text: string, saveAs: string) {
   try {
     await runWithLoading(async () => {
       // 大文件的 JSON.parse 与白名单过滤同样是同步耗时操作，一并放进加载态里
-      const { success, fail, skip, result } = props.opts?.parseText?.(text) ?? parseText(text);
+      const { success, fail, skip, result } = await (props.opts?.parseText?.(text) ??
+        parseText(text));
       if (!success) return;
       const purified = result!.map((e) => purifyData(e));
       await appRepository.write(saveAs, purified, updateLoadingProgress);
