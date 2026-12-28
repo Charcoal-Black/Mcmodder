@@ -155,9 +155,9 @@ const suggestedList = shallowRef<InputRatedSuggestion[]>([]);
 
 // 来自 setOption 的选项（组件没有自身的「当前输入框」状态，全部由此驱动）
 
-/** 忽略输入内容，直接展示全部候选（显示成按钮的下拉菜单用法） */
-const alwaysShowAllSuggestions = ref(false);
-/** 当 {@link alwaysShowAllSuggestions} 启用时，提供默认候选序号的回调 */
+/** 忽略输入内容，直接展示全部候选（显示成按钮的下拉菜单用法），并限制输入的内容一定是候选列表中的一项 */
+const isDropdown = ref(false);
+/** 当 {@link isDropdown} 启用时，提供默认候选序号的回调 */
 const defaultSelectionProvider = ref(() => 0 as number);
 /** 多段输入的分隔符：补全只替换光标所在段落 */
 const delimiter = ref<string>();
@@ -193,7 +193,7 @@ function setOption(option: InputListProps) {
   // 换了（或重新打开了）服务对象：解除上一次的显式关闭
   dismissed.value = false;
   inputRef.value = option.inputNode;
-  alwaysShowAllSuggestions.value = option.alwaysShowAllSuggestions ?? false;
+  isDropdown.value = option.alwaysShowAllSuggestions ?? false;
   defaultSelectionProvider.value = option.defaultSelectionProvider ?? (() => 0);
   // 定位锚点缺省为输入元素本身（下拉菜单会把它指向那个可见的按钮）
   applyOption({ ...option, anchorElement: option.anchorElement ?? option.inputNode });
@@ -332,7 +332,7 @@ watchEffect(() => {
   }
 
   const content = selectionValue.value.toLowerCase();
-  if (alwaysShowAllSuggestions.value) {
+  if (isDropdown.value) {
     selectable.value = true;
     selected.value = defaultSelectionProvider.value();
     suggestedList.value = suggestionList.value;
@@ -615,7 +615,7 @@ function setSelectionValue(content: string, isContinuously = false) {
       val += delimiter.value;
     }
   } else {
-    if (pos !== null) {
+    if (pos !== null && !isDropdown.value) {
       const suffix = content.slice(pos);
       val = content + suffix;
     } else {
