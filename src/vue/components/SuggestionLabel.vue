@@ -25,7 +25,7 @@
     <span v-if="item.alias !== undefined" class="alias">
       <span v-for="(alias, aliasIndex) in item.alias" :key="aliasIndex">
         <MatchedText v-if="rated(item)" :text="alias" :ranges="[item.ranges?.alias[aliasIndex]]" />
-        <template v-else>{{ item.alias }}</template>
+        <template v-else>{{ alias }}</template>
       </span>
     </span>
   </span>
@@ -40,7 +40,7 @@ interface Props {
 defineProps<Props>();
 
 function rated(item: Props["item"]): item is InputRatedSuggestion {
-  return "range" in item;
+  return "ranges" in item;
 }
 </script>
 

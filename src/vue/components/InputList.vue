@@ -366,7 +366,7 @@ watchEffect(() => {
           } else if (index === 1) {
             rate.ranges!.value = range;
           } else {
-            rate.ranges!.alias[index - 1] = range;
+            rate.ranges!.alias[index - 2] = range;
           }
           // 命中越靠前、占比越大，分数越高；每个命中字段另有 0.01 的底分，避免短串被长串碾压
           const posFactor = range[0] === 0 ? 2 : 1;
