@@ -111,19 +111,16 @@ export class RankInit extends Init {
     // 保存贡献数据
     if (this.configs.getSettings("byteChart")) {
       const param = new URLSearchParams(window.location.search);
-      const startTime =
-        Utils.getStartTime(Math.floor(Number(param.get("starttime")) * 1e3), 0) / 1e3;
-      const endTime = Utils.getStartTime(Math.floor(Number(param.get("endtime")) * 1e3), 0) / 1e3;
-      const minimumRequestInterval = this.configs.getSettings("minimumRequestInterval") || 750;
-      if (startTime && endTime) {
-        const queue = new RankDataRequestQueue(
-          this.parent,
-          "rankDataRequestQueue",
-          6,
-          minimumRequestInterval,
-        );
-        // 不阻塞页面：抓取在后台按队列节奏跑，失败也不影响排行榜本身的渲染
-        void queue.run(startTime, endTime).catch((error) => console.error(error));
+      const startTimeParam = param.get("starttime");
+      const endTimeParam = param.get("endtime");
+      const startTime = Utils.getStartTime(Math.floor(Number(startTimeParam) * 1e3), 0) / 1e3;
+      const endTime = Utils.getStartTime(Math.floor(Number(endTimeParam) * 1e3), 0) / 1e3;
+      if (startTimeParam !== null && endTimeParam !== null && startTime && endTime) {
+        $('<button class="btn btn-dark btn-sm">')
+          .text("爬取当前选中时间段内所有尚未记录的日期下的字数贡献数据")
+          .css("margin-left", "8px")
+          .appendTo(".rank-search-area")
+          .click(() => this.fetchHistoryContribution(startTime, endTime));
       }
     }
 
@@ -135,6 +132,24 @@ export class RankInit extends Init {
       })
       .on("pointerout", "li", () => {
         ranklists.find(".hover").removeClass("hover");
+      });
+  }
+
+  private fetchHistoryContribution(startTime: number, endTime: number) {
+    const minimumRequestInterval = this.configs.getSettings("minimumRequestInterval") ?? 750;
+    const queue = new RankDataRequestQueue(
+      this.parent,
+      "rankDataRequestQueue",
+      6,
+      minimumRequestInterval,
+    );
+    // 不阻塞页面：抓取在后台按队列节奏跑，失败也不影响排行榜本身的渲染
+    void queue
+      .run(startTime, endTime)
+      .then(() => Utils.commonMsg("当前选中时间段内每一天的字数贡献数据都已保存~"))
+      .catch((error) => {
+        Utils.commonMsg(`抓取字数贡献数据时遇到了问题... ${error}`, false);
+        console.error(error);
       });
   }
 }
