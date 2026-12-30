@@ -100,6 +100,9 @@ html:not(.dark) .mcmodder-format-color {
   --mcmodder-width-padding-3: 0.6em;
   --mcmodder-box-shadow: var(--mcmodder-color-box-shadow) 0px 2px 4px 0px;
 }
+html[data-theme="dark"] {
+  --color-bg-light: #242a30;
+}
 @media (max-width: 500px) {
   :root {
     --mcmodder-width-padding-1: 0.5em;
@@ -3246,6 +3249,11 @@ html.dark .mcmodder-table-pointerover-tr > .mcmodder-table-pointerover-td {
 .text-primary,
 .badge-primary {
   color: var(--mcmodder-color-text-primary) !important;
+}
+.badge-light[href]:focus,
+.badge-light[href]:hover {
+  background-color: var(--mcmodder-color-accent-transparent1);
+  color: var(--mcmodder-color-text);
 }
 kbd {
   color: var(--mcmodder-color-text);
