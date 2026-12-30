@@ -10,7 +10,9 @@
     <span v-if="profile.editNum">{{ profile.editNum.toLocaleString() }} 次编辑</span>
     <span v-if="profile.editByte">{{ profile.editByte.toLocaleString() }} 字节</span>
     <template v-if="profile.expirationDate">
-      <span v-if="profile.expirationDate > Date.now()">
+      <!-- 逻辑与 `src/util/format.ts` 一致，记得同时改 -->
+      <span v-if="profile.expirationDate < 0" class="text-warning">登录信息过期时间未知</span>
+      <span v-else-if="profile.expirationDate > Date.now()">
         登录信息
         <Countdown :parent="parent" :data-getter="profile.expirationDate" />
         后过期

@@ -2,12 +2,8 @@
   <div>
     <div id="mcmodder-profile-frame">
       <ul>
-        <li>
-          <div
-            class="profile-option empty-profile"
-            :class="{ 'profile-selected': !uuid }"
-            @click="onClick($event, 0)"
-          >
+        <li :class="{ 'profile-selected': !uuid }">
+          <div class="profile-option empty-profile" @click="onClick($event, 0)">
             -- 未登录状态 --
           </div>
         </li>
@@ -83,3 +79,79 @@ function onClick(e: Event, uid: number, profile?: Profile) {
   });
 }
 </script>
+
+<style lang="css">
+#mcmodder-profile-frame {
+  max-height: 600px;
+  overflow: auto;
+}
+#mcmodder-profile-frame > ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mcmodder-width-padding-3);
+  padding: 4px;
+}
+.profile-option {
+  position: relative;
+  height: 100px;
+  border-radius: var(--mcmodder-width-radius);
+  cursor: var(--mcmodder-cursor-hand);
+  border: 2px solid transparent;
+  background-color: var(--mcmodder-color-background-transparent);
+  box-shadow: var(--mcmodder-box-shadow);
+}
+.profile-option.empty-profile {
+  align-content: center;
+  color: var(--mcmodder-color-text-dark3);
+}
+.profile-option .avatar {
+  width: 80px;
+  height: 80px;
+  position: absolute;
+  left: 10px;
+  top: 10px;
+}
+.profile-option .avatar img {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+}
+.profile-selected .profile-option {
+  border-color: var(--mcmodder-color-primary);
+  background-color: var(--mcmodder-color-primary-background);
+}
+.profile-option:hover {
+  border-color: var(--mcmodder-color-accent);
+  background-color: var(--mcmodder-color-accent-background);
+}
+.profile-option .info {
+  padding: 5px 10px 5px 100px;
+  text-align: left;
+}
+.profile-option .info .title {
+  text-wrap: nowrap;
+  overflow: clip;
+  text-overflow: ellipsis;
+}
+.profile-option .info .title .uid {
+  font-size: 16px;
+  margin-right: 0.25em;
+}
+.profile-option .info .title .lv a {
+  font-size: 14px;
+  color: white;
+}
+.profile-option .text {
+  color: var(--mcmodder-color-text-dark2);
+  font-size: 14px;
+}
+.profile-option .text .delete {
+  color: var(--mcmodder-color-danger);
+  position: absolute;
+  top: 5px;
+  right: 5px;
+}
+.profile-option .text span:not(:first-child)::before {
+  content: " · ";
+}
+</style>

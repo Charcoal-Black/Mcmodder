@@ -66,13 +66,21 @@ export function deleteUuidCookie(): Promise<boolean> {
     return Promise.resolve(false);
   }
   return new Promise((resolve) => {
-    GM_cookie.delete({ name: "_uuid" }, (err) => {
-      if (err) {
-        console.warn("删除 `_uuid` cookie 失败：", err);
+    GM_cookie.list({ name: "_uuid" }, (cookies, error) => {
+      if (error) {
+        console.warn("删除 `_uuid` cookie 失败：", error);
         resolve(false);
         return;
       }
-      resolve(true);
+      if (cookies.length === 0) return;
+      GM_cookie.delete({ name: "_uuid" }, (error) => {
+        if (error) {
+          console.warn("删除 `_uuid` cookie 失败：", error);
+          resolve(false);
+          return;
+        }
+        resolve(true);
+      });
     });
   });
 }

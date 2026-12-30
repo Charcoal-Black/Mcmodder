@@ -917,13 +917,13 @@ body > .container > *,
 .btn {
   border-radius: var(--mcmodder-width-radius);
   padding: 0.1em var(--mcmodder-width-padding-2);
-  box-shadow: var(--mcmodder-color-box-shadow) 0px 2px 4px 0px;
+  box-shadow: var(--mcmodder-box-shadow);
 }
 .day,
 .person,
 .up-card {
   border-radius: var(--mcmodder-width-radius);
-  box-shadow: var(--mcmodder-color-box-shadow) 0px 2px 4px 0px;
+  box-shadow: var(--mcmodder-box-shadow);
 }
 #edui1 {
   border-radius: var(--mcmodder-width-radius);

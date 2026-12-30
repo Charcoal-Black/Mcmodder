@@ -406,7 +406,10 @@ export function getProfileAbstract(
   if (profile.editNum) content.push(`${profile.editNum.toLocaleString()} 次编辑`);
   if (profile.editByte) content.push(`${profile.editByte.toLocaleString()} 字节`);
   if (profile.expirationDate && !plainText) {
-    if (profile.expirationDate > Date.now())
+    // 逻辑与 `src/vue/components/ProfileAbstract.vue` 一致，记得同时改
+    if (profile.expirationDate < 0)
+      content.push(`<span class="text-warning">登录信息过期时间未知</span>`);
+    else if (profile.expirationDate > Date.now())
       content.push(`登录信息 <span class="mcmodder-timer-pre" /> 后过期`);
     else content.push(`<span class="text-danger">登录信息已过期（须重新登录以刷新状态）</span>`);
   }

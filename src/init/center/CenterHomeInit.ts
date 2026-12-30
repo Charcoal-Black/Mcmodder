@@ -166,7 +166,7 @@ export class CenterHomeInit extends CenterBaseInit {
 
     if (this.center.isMyPage()) {
       // 自己的账号：登记 myProfiles 并刷新档案（含登录信息与生日）
-      this.parent.profile.recordCurrentProfile();
+      this.parent.profile.recordCurrentProfile(true);
     } else if (this.configs.doesProfileDataExist(this.center.getPageUID())) {
       const newProfile = this.center.pageProfile;
       if (newProfile) {

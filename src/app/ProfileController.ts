@@ -29,6 +29,11 @@ export class ProfileController {
    */
   async switchProfile(uid: number): Promise<boolean> {
     const profile = uid ? this.configs.getAllProfile(uid) : undefined;
+    const expirationDate = profile?.expirationDate;
+    if (expirationDate !== undefined && expirationDate >= 0 && Date.now() >= expirationDate) {
+      window.open(`${this.parent.hostname}/login/`);
+      return false;
+    }
     const success = profile
       ? await Utils.setUuidCookie(profile.uuid, profile.expirationDate)
       : await Utils.deleteUuidCookie();
@@ -94,18 +99,19 @@ export class ProfileController {
 
     try {
       // 已有本地档案、仅缺生日时只补抓社群生日，不再重复请求个人主页摘要与详情
-      if (!force && existingProfile.nickname) {
+      if (!force && existingProfile.nickname && existingProfile.birthday === undefined) {
         const birthday = await this.parent.web.fetchBirthday(uid);
         if (birthday === undefined) return;
         this.configs.setProfile("birthday", birthday, uid);
-        if (birthday != null && Utils.getDaysUntilBirthday(birthday) === 0) {
+        if (birthday !== null && Utils.getDaysUntilBirthday(birthday) === 0) {
           this.parent.scheduleRequestUtils.run("birthdayBlessing");
         }
         return;
       }
 
-      // 生日只在社群个人中心页可见，所以这里会额外发一次社群请求
-      const profile = await this.parent.web.getProfile(uid, true);
+      // 生日只在社群个人中心页可见，所以这里会在还没有成功获取过社群生日设置状态的情况下
+      // 额外发一次社群请求
+      const profile = await this.parent.web.getProfile(uid, existingProfile.birthday === undefined);
       if (!profile) return;
       await this.fillLoginCookie(profile);
       if (
