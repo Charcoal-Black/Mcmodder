@@ -1,6 +1,6 @@
 import type { ConfigRepository } from "../../config/ConfigRepository";
 import { GMStorageRepository } from "./GMStorageRepository";
-import type { ItemRepository } from "./ItemRepository";
+import type { ItemRepository, ItemSearchEntry } from "./ItemRepository";
 
 /**
  * `ItemRepository` 的 GM Storage 形态：仅字面意义上实现该接口，
@@ -8,7 +8,7 @@ import type { ItemRepository } from "./ItemRepository";
  *
  * # 主键约定
  * 本形态没有物理主键，以「文件名 + 在数组中的下标」合成字符串主键
- * `filename/index`（`K = string`），通过 `readSearchText` 生成、`readByPrimaryKeys` 再解析回定位信息。
+ * `filename/index`（`K = string`），通过 `readSearchEntries` 生成、`readByPrimaryKeys` 再解析回定位信息。
  */
 export class ItemGMStorageRepository
   extends GMStorageRepository<Item>
@@ -18,15 +18,20 @@ export class ItemGMStorageRepository
     super(configs, "mcmodderJsonStorage");
   }
 
+  /** 读取指定文件的全部条目（GM 形态的条目自带图标，不含仓储内部字段） */
+  async readSearchText(filename: string): Promise<Item[]> {
+    return (await this.read(filename)) ?? [];
+  }
+
   /**
-   * 读取指定文件的全部条目，并附上合成主键 `filename/index`。
-   * 供检索界面拿到可定位的条目。
+   * 读取指定文件的全部条目，并为每条生成合成主键 `filename/index`。
+   * 主键与物品数据分开返回，不混入物品对象。
    */
-  async readSearchText(filename: string) {
-    const items = await this.read(filename);
+  async readSearchEntries(filename: string): Promise<ItemSearchEntry<string>[]> {
+    const items = await this.readSearchText(filename);
     return items.map((item, index) => ({
-      ...item,
-      _primaryKey: `${filename}/${index}`,
+      primaryKey: `${filename}/${index}`,
+      item,
     }));
   }
 

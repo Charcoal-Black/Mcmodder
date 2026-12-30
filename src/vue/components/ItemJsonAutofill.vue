@@ -179,10 +179,6 @@ watchEffect(() => {
   void fillFromRaw(raw.value);
 });
 
-interface SearchRow extends Item {
-  _primaryKey: number | string;
-}
-
 type ItemRepositoryImpl = ItemIDBRepository | ItemGMStorageRepository;
 
 const configs = computed(() => parent.value.configRepository);
@@ -193,14 +189,16 @@ const columns = computed(() => TableUtils.itemColumns(configs.value));
 const rowAction: ViewerRowAction<Item> = {
   title: "操作",
   label: "填充",
-  onClick: (row) => {
-    void onFillSearchRow(row);
+  onClick: (_row, index) => {
+    void onFillSearchRow(index);
   },
 };
 
 const isSearching = ref(false);
 const searchResultExpanded = ref(false);
 let searchRepository: ItemRepositoryImpl | undefined;
+/** 与检索结果各行的显示顺序一一对应的仓储主键，仅供按主键取回完整条目 */
+let searchPrimaryKeys: (number | string)[] = [];
 
 function closeRepository(repository: ItemRepositoryImpl | undefined) {
   if (repository instanceof ItemIDBRepository) repository.close();
@@ -270,26 +268,28 @@ async function onSearchJson() {
     repository = idbEnabled ? new ItemIDBRepository() : new ItemGMStorageRepository(configs.value);
     await repository.init();
     const filenames = [...new Set(await repository.listFilename())];
-    const fileItems = await Promise.all(
-      filenames.map((filename) => repository!.readSearchText(filename)),
+    const fileEntries = await Promise.all(
+      filenames.map((filename) => repository!.readSearchEntries(filename)),
     );
-    const candidates = fileItems.flat() as SearchRow[];
-    const ranked = candidates
-      .map((item) => ({ item, score: evaluateMatchScore(data, item) }))
+    const ranked = fileEntries
+      .flat()
+      .map((entry) => ({ ...entry, score: evaluateMatchScore(data, entry.item) }))
       .filter(({ score }) => score > 0)
-      .sort((a, b) => b.score - a.score)
-      .map(({ item }) => item);
+      .sort((a, b) => b.score - a.score);
+    const primaryKeys = ranked.map(({ primaryKey }) => primaryKey);
+    const rankedItems = ranked.map(({ item }) => item);
 
-    // 检索面不携带图标（IndexedDB 形态将图标拆表存储），只给命中的结果补回图标用于表格预览
+    // 检索面不携带图标（IndexedDB 形态将图标拆表存储），只给命中的结果按主键补回图标用于表格预览
     const rows =
-      ranked.length && repository instanceof ItemIDBRepository
-        ? ((await repository.readByItems(ranked as IndexedType<Item, number>[])) as SearchRow[])
-        : ranked;
+      rankedItems.length && repository instanceof ItemIDBRepository
+        ? await repository.readByPrimaryKeys(primaryKeys as number[])
+        : rankedItems;
     viewer?.setAllData(rows);
+    searchPrimaryKeys = primaryKeys;
     closeRepository(searchRepository);
     searchRepository = repository;
     repository = undefined;
-    if (!ranked.length) {
+    if (!rows.length) {
       Utils.commonMsg("没有在本地 JSON 中找到匹配当前编辑页的物品资料...", false);
     }
   } catch (error) {
@@ -305,30 +305,26 @@ async function onSearchJson() {
   }
 }
 
-async function onFillSearchRow(row: Item) {
-  const searchRow = row as SearchRow;
-  let item: Item = row;
-  try {
-    if (searchRepository && searchRow._primaryKey !== undefined) {
+async function onFillSearchRow(index: number) {
+  const viewer = searchResultViewerRef.value;
+  let item = viewer?.getData(index) as Item | undefined;
+  const primaryKey = searchPrimaryKeys[index];
+  const repository = searchRepository;
+  if (repository && primaryKey !== undefined) {
+    try {
       const [fullItem] =
-        searchRepository instanceof ItemIDBRepository
-          ? await searchRepository.readByPrimaryKeys([searchRow._primaryKey as number])
-          : await searchRepository.readByPrimaryKeys([String(searchRow._primaryKey)]);
+        repository instanceof ItemIDBRepository
+          ? await repository.readByPrimaryKeys([primaryKey as number])
+          : await repository.readByPrimaryKeys([String(primaryKey)]);
       if (fullItem) item = fullItem;
+    } catch (error) {
+      console.warn("[Mcmodder] 从本地 JSON 读取完整物品数据时遇到错误: ", error);
+      Utils.commonMsg("读取完整物品数据失败，已使用表格中的基础数据填充...", false);
     }
-  } catch (error) {
-    console.warn("[Mcmodder] 从本地 JSON 读取完整物品数据时遇到错误: ", error);
-    Utils.commonMsg("读取完整物品数据失败，已使用表格中的基础数据填充...", false);
   }
+  if (!item) return;
 
-  // 去掉仓储内部字段，避免把 _primaryKey / _filename 一起写进输入框
-  const serializable = { ...item } as Item & {
-    _primaryKey?: number | string;
-    _filename?: string;
-  };
-  delete serializable._primaryKey;
-  delete serializable._filename;
-  const serialized = JSON.stringify(serializable);
+  const serialized = JSON.stringify(item);
   if (raw.value === serialized) void fillFromRaw(serialized);
   else raw.value = serialized;
 }
@@ -346,6 +342,7 @@ async function onFillSearchRow(row: Item) {
 onBeforeUnmount(() => {
   closeRepository(searchRepository);
   searchRepository = undefined;
+  searchPrimaryKeys = [];
 });
 
 defineExpose({

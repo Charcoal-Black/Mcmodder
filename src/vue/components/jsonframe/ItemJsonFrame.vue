@@ -646,7 +646,7 @@ async function getItemListFromPage(
   let s;
   for (let _c of table.find(".item-list-type-right li").toArray()) {
     let c = $(_c);
-    const itemID = Utils.abstractIDFromURL(c.find("a").last().attr("href"), "item");
+    const itemID = Utils.abstractIDFromURL(c.find("a").last().attr("href") ?? "", "item");
 
     // 递归处理超大分类的情况
     if (c.find(".more").length) {
@@ -819,6 +819,18 @@ async function getItemListByClassID(config: ItemJsonFrameConfig) {
 }
 
 async function performClassSearch(classID: number, typeID: number) {
+  const configTemp: Record<string, unknown> = { classID, typeID };
+  $(classSearchFrame.value!)
+    .find("input[name]")
+    .each((_, _input) => {
+      const input = _input as HTMLInputElement;
+      const name = input.getAttribute("name") as keyof ItemJsonFrameConfig;
+      if (name) configTemp[name] = input.checked;
+    });
+
+  // 表单里取到的都是原始字符串 / 布尔值，统一在这里断言成配置对象
+  const config = configTemp as unknown as ItemJsonFrameConfig;
+
   // STEP 0: 前置数据收集
   logger.value!.log(`打开模组页 ${classID}`);
   const resp = await props.parent.web.createRequest(
@@ -839,7 +851,9 @@ async function performClassSearch(classID: number, typeID: number) {
   const className = classData.name;
   const classEname = classData.englishName;
   const maxNumber =
-    parseInt(doc.find(".mold.mold-1 .count").text()?.split("(")[1]?.split("条)")[0]) || 0;
+    parseInt(
+      doc.find(`.mold.mold-${config.typeID} .count`).text()?.split("(")[1]?.split("条)")[0],
+    ) || 0;
   if (!maxNumber) {
     const num1 = Math.abs(classID);
     const num2 = Math.abs(typeID);
@@ -850,17 +864,6 @@ async function performClassSearch(classID: number, typeID: number) {
     );
     return;
   }
-
-  const configTemp: Record<string, unknown> = { classID, typeID };
-  $(classSearchFrame.value!)
-    .find("input[name]")
-    .each((_, _input) => {
-      const input = _input as HTMLInputElement;
-      const name = input.getAttribute("name") as keyof ItemJsonFrameConfig;
-      if (name) configTemp[name] = input.checked;
-    });
-  // 表单里取到的都是原始字符串 / 布尔值，统一在这里断言成配置对象
-  const config = configTemp as unknown as ItemJsonFrameConfig;
 
   let itemList: ItemList = [];
 

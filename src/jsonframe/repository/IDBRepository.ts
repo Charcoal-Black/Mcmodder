@@ -1,6 +1,7 @@
 import Dexie from "dexie";
 import type { EntityTable, TransactionMode } from "dexie";
 import type { AppRepository } from "./AppRepository";
+import { omitKey } from "../../CollectionUtils";
 
 /**
  * `AppRepository` 的 IndexedDB 形态实现（基于 Dexie）。
@@ -241,13 +242,39 @@ export class IDBRepository<T extends object> implements AppRepository<T> {
     this.tempFiles = this.tempFiles.filter((e) => e !== filename);
   }
 
-  /** 读回指定文件的全部行（保持插入/主键顺序；按 `chunkSize` 分页读，避免一次拉爆内存） */
-  async read(filename: string) {
+  /**
+   * 读回指定文件的原始行（含 `_filename` / `_primaryKey` 等仓储内部字段）。
+   * 仅供本类与子类内部使用；对调用方暴露的数据应通过 `read()` 获取。
+   */
+  protected async readRaw(filename: string) {
     return await this.readTransaction([this.table!], async () =>
       this.readPages((offset, limit) =>
         this.table!.where("_filename").equals(filename).offset(offset).limit(limit).toArray(),
       ),
     );
+  }
+
+  /** 去掉行上的仓储内部字段（不修改原行），返回调用方可见的干净数据 */
+  protected static toPublicData<T extends object>(row: T): Omit<T, "_filename" | "_primaryKey"> {
+    return omitKey(row as T & Partial<Record<"_filename" | "_primaryKey", unknown>>, [
+      "_filename",
+      "_primaryKey",
+    ]) as Omit<T, "_filename" | "_primaryKey">;
+  }
+
+  /** 把调用方数据包装成待落盘的存储行：复制并剔除内部字段，不修改入参 */
+  protected static toStorageRow<T extends object>(row: T, filename: string): IDBInsertType<T> {
+    const copy = { ...row, _filename: filename } as IDBInsertType<T> & {
+      _primaryKey?: number;
+    };
+    delete copy._primaryKey;
+    return copy;
+  }
+
+  /** 读回指定文件的全部数据（不含仓储内部字段；保持插入/主键顺序，按 `chunkSize` 分页读，避免一次拉爆内存） */
+  async read(filename: string): Promise<T[]> {
+    const rows = await this.readRaw(filename);
+    return rows.map((row) => IDBRepository.toPublicData(row) as T);
   }
 
   /**
@@ -275,7 +302,7 @@ export class IDBRepository<T extends object> implements AppRepository<T> {
   async write(filename: string, data: T[], onProgress?: (progress: number) => void) {
     await this.writeTransaction([this.table!], async () => {
       await this.markFilenameWritten(filename);
-      const dataWithFile = data.map((e) => Object.assign(e, { _filename: filename }));
+      const dataWithFile = data.map((e) => IDBRepository.toStorageRow(e, filename));
       await this.table!.where("_filename").equals(filename).delete();
       let completed = 0;
       await this.runInChunks(dataWithFile, async (chunk) => {
