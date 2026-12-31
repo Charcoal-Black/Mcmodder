@@ -1506,6 +1506,9 @@ div.mcmodder-text-result {
   display: flex;
   gap: 4px;
 }
+.mcmodder-verify-selectrange {
+  margin-left: 8px;
+}
 .mcmodder-monospace {
   font-family: var(--mcmodder-font-monospace);
 }

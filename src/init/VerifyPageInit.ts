@@ -160,12 +160,26 @@ export class VerifyPageInit extends Init {
       });
 
       // 快捷切换时间段
-      const t0 = Number(Date.now() / 1e3);
-      const param = window.location.href.split("verify.html?")[1]?.split("&page=")[0];
+      const now = Number(Math.floor(Date.now() / 1e3));
+      const url = new URL(window.location.href);
+      const params = url.searchParams;
       const daytime = 24 * 60 * 60;
-      $(".verify-list-search-area").append(
-        `<a class="btn btn-light border-dark btn-sm" target="_blank" href="/verify.html?${param}&starttime=${t0 - 30 * daytime}&endtime=${t0}" style="margin-left: 8px;">近30天</a><a class="btn btn-light border-dark btn-sm" target="_blank" href="/verify.html?${param}&starttime=${t0 - 7 * daytime}&endtime=${t0}" style="margin-left: 8px;">近7天</a><a class="btn btn-light border-dark btn-sm" target="_blank" href="/verify.html?${param}&starttime=${t0 - 3 * daytime}&endtime=${t0}" style="margin-left: 8px;">近3天</a><a class="btn btn-light border-dark btn-sm" target="_blank" href="/verify.html?${param}&starttime=${t0 - 1 * daytime}&endtime=${t0}" style="margin-left: 8px;">近24小时</a>`,
-      );
+      const searchArea = $(".verify-list-search-area");
+      params.set("endtime", now.toString());
+      [
+        { text: "近30天", time: 30 * daytime },
+        { text: "近7天", time: 7 * daytime },
+        { text: "近3天", time: 3 * daytime },
+        { text: "近24小时", time: daytime },
+      ].forEach(({ text, time }) => {
+        params.set("starttime", (now - time).toString());
+        $(
+          `<a class="btn btn-light border-dark btn-sm mcmodder-verify-selectrange" target="_blank">`,
+        )
+          .text(text)
+          .attr("href", url.href)
+          .appendTo(searchArea);
+      });
 
       // 筛选待审项
       let searchFrame = $('<div class="verify-list-search-area">');
