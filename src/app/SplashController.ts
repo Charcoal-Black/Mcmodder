@@ -36,9 +36,10 @@ export class SplashController {
     }
 
     if (
-      this.parent.href === `${this.parent.hostname}/` ||
-      this.parent.href === `${this.parent.hostname}/v4/` ||
-      this.parent.href === "https://play.mcmod.cn/"
+      this.parent.configRepository.getSettings("enableSplashTracker") &&
+      (this.parent.href === `${this.parent.hostname}/` ||
+        this.parent.href === `${this.parent.hostname}/v4/` ||
+        this.parent.href === "https://play.mcmod.cn/")
     ) {
       this.trackSplash();
       setTimeout(() => this.trackSplash(), 3e2);
