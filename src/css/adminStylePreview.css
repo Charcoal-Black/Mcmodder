@@ -1,0 +1,247 @@
+/**
+ * 基于百科原始 CSS 资源修改得到。原始 URL:
+ *
+ * https://www.mcmod.cn/static/public/css/item/item_list.frame.css
+ *
+ * 版权归 MC 百科所有。
+ */
+
+table.item-list-table.item-list-table-1 {
+  table-layout: auto;
+}
+
+.item-list-table.item-list-table-1 thead th * {
+  color: inherit;
+}
+
+.item-list-table.item-list-table-1 thead th a:hover {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.item-list-table.item-list-table-1 tbody th * {
+  color: inherit;
+}
+
+.item-list-table.item-list-table-1 tbody th a:hover {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.item-list-table.item-list-table-1 tbody td * {
+  color: inherit;
+}
+
+.item-list-table.item-list-table-1 tbody td a:hover {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.item-list-table th,
+.item-list-table td {
+  border-color: #dadada;
+}
+
+.item-list-table {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.item-list-table .title {
+  width: 100%;
+  margin: 0;
+  line-height: 30px;
+  font-size: 14px;
+  font-weight: bold;
+  text-align: center;
+  display: block;
+}
+
+.item-list-table th {
+  background-color: #f9f9f9;
+  font-size: 14px;
+  color: #222;
+}
+
+.item-list-table .item-list-type-left {
+  width: 100px;
+  text-align: center;
+  vertical-align: middle;
+  font-size: 12px;
+}
+
+.item-list-table .item-list-type-right ul {
+  width: 100%;
+  display: block;
+}
+
+.item-list-table .item-list-type-right li {
+  display: inline-block;
+  margin-right: 10px;
+  font-size: 14px;
+}
+
+.item-list-table .item-list-type-right li img {
+  margin-right: 5px;
+}
+
+.item-list-table .item-list-type-right li .null {
+  color: #f30;
+}
+
+.item-list-table .item-list-type-right li .null:hover {
+  color: #222;
+}
+
+.item-list-table .empty td {
+  line-height: 120px;
+  font-size: 14px;
+  text-align: center;
+  color: #777;
+}
+
+.item-list-table .item-list-type-right li .more {
+  color: #777;
+}
+
+.item-list-table .item-list-type-right li .more:hover {
+  color: #222;
+}
+
+.item-list-table .item-list-type-right li .more i {
+  margin-right: 5px;
+}
+
+.item-list-table .title a {
+  text-decoration: underline;
+  text-transform: none;
+}
+
+.item-list-table td {
+  padding: 0;
+}
+
+.item-list-type-right ul {
+  padding: 0.75rem;
+}
+
+.item-list-table table {
+  width: 100%;
+}
+
+.item-list-table table td {
+  border-bottom: 0;
+  border-right: 0;
+}
+
+.item-list-table table th {
+  border-bottom: 0;
+  border-left: 0;
+}
+
+.item-list-table:last-child {
+  margin-bottom: 0;
+}
+
+.item-list-type-right .loading {
+  position: absolute;
+}
+
+.item-list-style-setting {
+  text-align: right;
+  font-size: 12px;
+  line-height: 30px;
+  position: absolute;
+  bottom: -5px;
+  right: 5px;
+}
+
+.item-list-style-setting i {
+  margin-right: 5px;
+}
+
+.item-list-style-setting a {
+  color: #99a2aa;
+}
+
+.item-list-style-setting a:hover {
+  color: #222;
+}
+
+.item-list-branch-frame {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.item-list-branch-frame li {
+  display: inline-block;
+  margin-right: 5px;
+}
+
+.item-list-switch,
+.item-list-switch-fold {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+}
+
+.item-list-switch-fold {
+  right: auto;
+  left: 10px;
+}
+
+.item-list-switch li,
+.item-list-switch-fold {
+  display: inline-block;
+  margin-left: 10px;
+  color: #99a2aa;
+}
+
+.item-list-pages {
+  padding: 0;
+  margin: 0;
+}
+
+.item-list-pages ul {
+  margin-bottom: 10px;
+}
+
+@media (max-width: 990px) {
+  .item-list-style-setting {
+    position: inherit;
+    bottom: 0;
+  }
+}
+
+@media (max-width: 980px) {
+  .item-list-switch {
+    top: -10px;
+  }
+}
+
+@media (max-width: 720px) {
+  .item-list-switch-fold {
+    top: 25px;
+  }
+}
+
+@media (max-width: 460px) {
+  .item-list-table .item-list-type-left {
+    width: 80px;
+    padding: 5px;
+  }
+}
+
+@media (max-width: 360px) {
+  .item-list-table .item-list-type-left {
+    width: 50px;
+    padding: 5px;
+  }
+}
+
+@media (max-width: 260px) {
+  .item-list-table .item-list-type-left {
+    width: 0;
+    padding: 5px;
+  }
+}
