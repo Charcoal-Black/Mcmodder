@@ -407,7 +407,7 @@ const configResourceInteractorProps: ConfigResourceInteractorProps<
     id: "modExpansions_v2",
     name: "已记录的模组拓展信息",
     columnOptions: {
-      id: ["模组编号", TableUtils.DISPLAYRULE_LINK_CENTER],
+      id: ["模组编号", TableUtils.DISPLAYRULE_LINK_CLASS],
       children: ["记录内容", TableUtils.DISPLAYRULE_LINK_CLASS_ARRAY],
     },
     dataParser: (key, item) => ({
