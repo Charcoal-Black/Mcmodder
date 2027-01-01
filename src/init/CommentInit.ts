@@ -72,14 +72,24 @@ export class CommentInit extends Init {
       const e = $(_e);
       if (e.hasClass("mcmodder-comment-goto")) return;
       e.addClass("mcmodder-comment-goto");
+      // 先从站点原生文案提取页码再 append，避免自建文本与中文后缀把 maxPage 染成 NaN
+      const match = e.text().match(/当前\s*(\d+)\s*\/\s*(\d+)/);
+      const currentPage = match ? Number(match[1]) : NaN;
+      const maxPage = match ? Number(match[2]) : NaN;
       const gotopage = $(`<input id="mcmodder-gotopage" class="form-control">`);
       const gotofloor = $(`<input id="mcmodder-gotofloor" class="form-control">`);
       e.append(`快速跳转至：第`, gotopage, `页 / 第`, gotofloor, `楼。`);
-      const [currentPage, maxPage] = e.text().replace("当前 ", "").split(" / ").map(Number);
-      gotopage.val(currentPage).change(() => {
-        const value = parseInt(gotopage.val().trim());
-        if (value < 1 || value > maxPage) {
+      if (Number.isInteger(currentPage)) gotopage.val(currentPage);
+      gotopage.change(() => {
+        const raw = gotopage.val().trim();
+        const value = /^\d+$/.test(raw) ? Number(raw) : NaN;
+        if (
+          !Number.isInteger(value) ||
+          value < 1 ||
+          (Number.isInteger(maxPage) && value > maxPage)
+        ) {
           Utils.commonMsg("请输入一个合法的数值...", false);
+          if (Number.isInteger(currentPage)) gotopage.val(currentPage);
           return;
         }
         comment_nowpage = value;
